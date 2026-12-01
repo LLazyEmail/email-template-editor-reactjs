@@ -8,6 +8,18 @@
   padding: 16px 24px;
 }
 
+.editor-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+  margin-bottom: 12px;
+}
+
+.editor-header .editor-title {
+  margin: 0;
+}
+
 .editor-toolbar {
   display: flex;
   flex-wrap: wrap;

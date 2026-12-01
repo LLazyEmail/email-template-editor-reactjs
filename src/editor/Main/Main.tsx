@@ -1,14 +1,18 @@
 "use client";
 
-import { Button, Collapse, Modal, Skeleton, Typography, notification } from "antd";
+import { ArrowLeftOutlined, SendOutlined } from "@ant-design/icons";
+import { Button, Collapse, Modal, Result, Skeleton, Typography, notification } from "antd";
 import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { saveTree, getTree, generate } from "../../api/main";
-import { SaveTree, TreeNodeData } from "../../api/main.types";
+import Link from "next/link";
+import { saveTree, getTemplate, getTree, generate } from "../../api/main";
+import { isNotFound } from "../../api/errors";
+import { SaveTree, TemplateSummary, TreeNodeData } from "../../api/main.types";
 import TemplateTree from "./TemplateTree/TemplateTree";
 import AddRootElementForm from "./AddRootElementForm/AddRootElementForm";
 import Elements from "./Elements/Elements";
 import Preview from "./Preview/Preview";
+import SendEmailModal from "./SendEmailModal/SendEmailModal";
 import { notifyError } from "./notifyError";
 import type { ChangedResource } from "../../ai/tools";
 import "./Main.css";
@@ -25,18 +29,34 @@ interface MainProps {
 }
 
 const Main = ({ templateId }: MainProps) => {
+  const [template, setTemplate] = useState<TemplateSummary | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const [templateTree, setTemplateTree] = useState<TreeNodeData[]>([]);
+  const [isSendOpen, setIsSendOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [generatedTemplateLink, setGeneratedTemplateLink] = useState("");
   const [elementsVersion, setElementsVersion] = useState(0);
+
+  /** A 404 means the template does not exist (any more): the page says so instead of a toast. */
+  const handleLoadError = useCallback(
+    (title: string) => (error: unknown) => {
+      if (isNotFound(error)) setNotFound(true);
+      else notifyError(title)(error);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    getTemplate(templateId).then(setTemplate).catch(handleLoadError("Could not load the template"));
+  }, [templateId, handleLoadError]);
 
   const getTreeData = useCallback(() => {
     getTree(templateId)
       .then((data) => {
         setTemplateTree(data);
       })
-      .catch(notifyError("Could not load the template tree"));
-  }, [templateId]);
+      .catch(handleLoadError("Could not load the template tree"));
+  }, [templateId, handleLoadError]);
 
   useEffect(() => {
     getTreeData();
@@ -81,9 +101,35 @@ const Main = ({ templateId }: MainProps) => {
     window.open(generatedTemplateLink, "_blank")?.focus();
   };
 
+  if (notFound) {
+    return (
+      <main className="page">
+        <Result
+          status="404"
+          title="Template not found"
+          subTitle="It may have been deleted, or the link is wrong."
+          extra={<Link href="/templates">Back to templates</Link>}
+        />
+      </main>
+    );
+  }
+
   return (
     <div className="editor">
       {/* A div: the app header (AppShell) is the page's banner. */}
+      <div className="editor-header">
+        <Link href="/templates" className="editor-back">
+          <ArrowLeftOutlined /> Templates
+        </Link>
+        {/* The skeleton stays outside the heading: a <div> inside <h4> is invalid HTML. */}
+        {template ? (
+          <Typography.Title level={4} className="editor-title">
+            {template.name}
+          </Typography.Title>
+        ) : (
+          <Skeleton.Input active size="small" />
+        )}
+      </div>
       <div className="editor-toolbar">
         <Button disabled={Boolean(templateTree.length)} onClick={showModal} type="primary">
           Add root element
@@ -91,8 +137,22 @@ const Main = ({ templateId }: MainProps) => {
         <Button onClick={onHandleGenerate} type="primary">
           Generate
         </Button>
+        {/* "Send email", not "Send": the chat's own button is "Send". */}
+        <Button
+          icon={<SendOutlined />}
+          disabled={templateTree.length === 0}
+          onClick={() => setIsSendOpen(true)}
+        >
+          Send email
+        </Button>
         <Typography.Link onClick={onOpenLink}>{generatedTemplateLink}</Typography.Link>
       </div>
+      <SendEmailModal
+        open={isSendOpen}
+        templateId={templateId}
+        defaultSubject={template?.name}
+        onClose={() => setIsSendOpen(false)}
+      />
       <Modal
         title="Add root element"
         open={isModalOpen}
