@@ -14,19 +14,27 @@ Axios client (src/api/main.ts)
 Backend API (port 9000 by default)  ←  separate service
 ```
 
-The editor is a single-page experience:
+The app has three pages inside the shell (`src/shell/AppShell.tsx`: sidebar with **Templates** and **Sent emails**, the current one highlighted from the path):
 
-- Root layout loads Ant Design reset CSS and global styles.
-- Home page renders `<Main />`.
-- `Main` loads the template tree on mount, shows action buttons, and embeds the tree + elements list.
+- Root layout loads Ant Design reset CSS and global styles. `/` redirects to `/templates`.
+- `/templates` (`src/templates/TemplatesPage.tsx`): table of templates; create (then open), rename, delete.
+- `/templates/[id]` (`app/templates/[id]/page.tsx` → `<Main templateId={id} />`): the editor for one template. `Main` loads the template (name in the heading; a 404 shows "Template not found") and its tree, shows the action buttons, and embeds the preview, the tree, the elements list and the chat. The route renders `Main` with `key={id}`, so opening another template starts from a clean state.
+- `/sent` (`src/sent/SentEmailsPage.tsx`): log of sent emails; a row opens a drawer with the email's HTML in `EmailFrame`.
+
+Every template has its own tree and its own element library. Node and element keys are unique within a template only.
 
 ## Data flow
 
-1. **Load tree:** `Main` calls `getTree()` → `GET /tree`.
-2. **Add root:** User submits `AddRootElementForm` → `saveTree({ treeData })` → `PUT /tree`.
-3. **Edit tree nodes:** Context menu in `TemplateTree` → `updateTreeNode` / `addTreeNode` / `deleteTreeNode` (`PATCH` / `POST` / `DELETE` under `/tree/nodes`).
-4. **Manage elements:** `Elements` list → `getAllElements` / `addElement` / `updateElement` / `deleteElement` (REST under `/elements`).
-5. **Generate:** Button calls `generate()` → `POST /generate` → `{ url }`; `generate()` resolves to the link that can be opened.
+All tree, element, generate and send calls take the template id first; their URLs start with `/templates/:templateId` (`T` below). `Main` passes `templateId` down to `TemplateTree`, `Elements`, `ChatPanel` and, through it, `createEditorTools({ templateId, … })`.
+
+1. **Templates:** `TemplatesPage` → `listTemplates` / `createTemplate` / `renameTemplate` / `deleteTemplate` (`GET` / `POST /templates`, `PATCH` / `DELETE /templates/:templateId`). `Main` reads the name with `getTemplate(templateId)`.
+2. **Load tree:** `Main` calls `getTree(templateId)` → `GET T/tree`.
+3. **Add root:** User submits `AddRootElementForm` → `saveTree(templateId, { treeData })` → `PUT T/tree`.
+4. **Edit tree nodes:** Context menu in `TemplateTree` → `updateTreeNode` / `addTreeNode` / `deleteTreeNode` (`PATCH` / `POST` / `DELETE` under `T/tree/nodes`).
+5. **Manage elements:** `Elements` list → `getAllElements` / `addElement` / `updateElement` / `deleteElement` (REST under `T/elements`).
+6. **Generate:** Button calls `generate(templateId)` → `POST T/generate` → `{ url }`; `generate()` resolves to the link that can be opened.
+7. **Send:** "Send email" opens `SendEmailModal` → `sendEmail(templateId, { to, subject })` → `POST T/send`. Delivery is not configured yet: the backend renders the tree and only records it in the log (`status: "logged"`).
+8. **Sent emails:** `SentEmailsPage` → `listSentEmails()` (`GET /sent-emails`, no HTML) and `getSentEmail(id)` (`GET /sent-emails/:id`, with the HTML snapshot) when a row is opened. The template filter works on the client.
 
 The backend's request and response shapes are described in its [`openapi.json`](https://github.com/LLazyEmail/email-template-editor-nodejs/blob/main/openapi.json) (served at `GET /openapi.json`). It is generated from the backend's validation schemas, so trust it over this document. The frontend keeps a copy in `src/api/openapi.json` and generates `src/api/openapi.types.ts` from it, both with `npm run api:sync`; `src/api/main.types.ts` only names those generated types.
 
@@ -35,21 +43,27 @@ The backend's request and response shapes are described in its [`openapi.json`](
 | File                                                        | Role                                                                                          |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `app/layout.tsx`                                            | HTML shell, metadata, global CSS imports; `dynamic = "force-dynamic"` (per-request CSP nonce) |
-| `app/page.tsx`                                              | Renders the editor                                                                            |
+| `app/page.tsx`                                              | Redirects to `/templates`                                                                     |
+| `app/templates/page.tsx`, `app/sent/page.tsx`               | Render `TemplatesPage` and `SentEmailsPage`                                                   |
+| `app/templates/[id]/page.tsx`                               | Awaits `params` (a Promise in Next 16) and renders `<Main key={id} templateId={id} />`        |
+| `src/templates/TemplatesPage.tsx`                           | Templates table: open, create (`TemplateNameModal`), rename, delete                           |
+| `src/sent/SentEmailsPage.tsx`                               | Sent emails table with a client-side template filter and a drawer that shows the email        |
 | `proxy.ts`                                                  | Sets a per-request nonce Content-Security-Policy (Next 16 "proxy", formerly middleware)       |
-| `src/editor/Main/Main.tsx`                                  | Top-level state and actions; lazy-loads the chat                                              |
+| `src/editor/Main/Main.tsx`                                  | Editor for one template: heading, actions, "not found" state; lazy-loads the chat             |
+| `src/editor/Main/SendEmailModal/SendEmailModal.tsx`         | Recipients (tags) and subject; sends and links the success message to `/sent`                 |
 | `src/editor/Main/TemplateTree/TemplateTree.tsx`             | Tree UI + add/edit/delete node modals                                                         |
 | `src/editor/Main/TemplateTree/nodeBuilders.ts`              | Node construction shared by the tree UI and the AI tools                                      |
 | `src/editor/Main/Elements/Elements.tsx`                     | Element library UI                                                                            |
 | `src/editor/Main/AddRootElementForm/AddRootElementForm.tsx` | Form that creates the root node                                                               |
-| `src/editor/Main/Preview/Preview.tsx`                       | Live email preview in a sandboxed iframe                                                      |
+| `src/editor/Main/Preview/Preview.tsx`                       | Live email preview of the current tree                                                        |
+| `src/editor/Main/Preview/EmailFrame.tsx`                    | The sandboxed iframe for email HTML, shared by the preview and the sent emails drawer         |
 | `src/editor/Main/Preview/renderTemplate.ts`                 | Client-side renderer of the tree into email HTML                                              |
 | `src/editor/Main/Chat/`                                     | AI assistant panel and settings (see below)                                                   |
 | `src/api/main.ts`                                           | All HTTP calls                                                                                |
 | `src/api/main.types.ts`                                     | Request/response types: aliases over the generated `openapi.types.ts`                         |
 | `src/api/openapi.json`, `src/api/openapi.types.ts`          | Copy of the backend contract and the types generated from it (do not edit the `.ts` by hand)  |
 | `src/api/apiUrl.ts`                                         | Backend URL resolution, shared with the CSP                                                   |
-| `src/api/errors.ts`                                         | `errorMessage()`: the backend's `{ error: { message } }` or the plain error message           |
+| `src/api/errors.ts`                                         | `errorMessage()`: the backend's message or the plain one; `isNotFound()`: a 404 response      |
 | `src/editor/Main/notifyError.ts`                            | `.catch` handler that shows a failed backend call as an antd notification                     |
 | `src/security/contentSecurityPolicy.ts`                     | CSP builder: every external origin the page calls must be listed here                         |
 | `src/types/index.ts`                                        | `TemplateTree` type                                                                           |
@@ -72,11 +86,16 @@ The backend's request and response shapes are described in its [`openapi.json`](
 ```ts
 // Example pattern used in src/editor/Main/Main.test.tsx
 vi.mock("@/api/main", () => ({
+  getTemplate: vi.fn(() =>
+    Promise.resolve({ id: "t1", name: "Weekly digest", createdAt, updatedAt }),
+  ),
   getTree: vi.fn(() => Promise.resolve([])),
   generate: vi.fn(() => Promise.resolve("")),
   saveTree: vi.fn(() => Promise.resolve({})),
 }));
 ```
+
+Components that call `useRouter()` (`TemplatesPage`, `SendEmailModal`, so also `Main`) need `vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))`. In e2e, mock the backend by full URL (`e2e/backend.ts`): a glob like `**/templates/t1` would also catch the page `/templates/t1`.
 
 Run once: `npm test`  
 Watch mode: `npm run test:watch`
@@ -136,6 +155,7 @@ Rules when changing it:
 - **Step budget.** `MAX_STEPS` (12) caps model ↔ tool round-trips per message, so prefer tools that do a whole job in one call (`compose_blocks`, `get_element` with several `keys`) over many small calls. When the limit cuts a run short, the chat says so.
 - **Never send the key to our backend** or log it. `e2e/ai-assistant.spec.ts` checks this.
 - **Keep `ChatPanel` lazy-loaded** (`next/dynamic` in `Main.tsx`) so the AI SDK stays out of the initial bundle.
+- **One template per chat.** The tools get the open template's id (`createEditorTools({ templateId, … })`) and `Main` renders `ChatPanel` with `key={templateId}`, so a conversation never carries over to another template. There is no tool for sending; that stays a user action.
 - **Tests:** mock `src/api/main`. Use `MockLanguageModelV4` from `ai/test` for agent tests, and mock Gemini with `page.route` in e2e.
 
 ### Building an email from text (`compose_blocks`)
@@ -152,7 +172,7 @@ compose_blocks({ parentKey?, after?, replace?, blocks: [
 - **One level of nesting.** `slots` put an element into a placeholder of another (a recipe card into a column of a two-column row). Deeper nesting would need a recursive schema (`$ref`), which not every provider handles, so it is left out on purpose.
 - **Placeholders are managed by the tool.** Each block gets a new placeholder in the parent (`{{block1}}`, `{{block2}}`, … skipping names already used), inserted after the anchor: `after`, or the parent's last placeholder. If the anchor occurs once and is empty (e.g. `{{content}}` of a new root), the first block takes it. `parentKey` defaults to the root.
 - **`replace: true`** removes the parent's children and their placeholders and puts the new blocks where the first of them was. The user confirms first.
-- **Validate, then write once.** All blocks are checked before anything changes: unknown elements, `fills`/`slots` keys that aren't placeholders of the element (`title` is accepted for `{{title}}`), a key in both, and fill text containing `{{…}}` (generation would put another child into it). Every error comes back in one result so the model can fix them in one retry. The new tree is built locally from one `getTree()` and saved with one `saveTree()` (`PUT /tree`), which the backend writes atomically: a failure leaves the tree as it was. Trade-off: an edit made in the UI between that read and write (milliseconds, no model call in between) is overwritten.
+- **Validate, then write once.** All blocks are checked before anything changes: unknown elements, `fills`/`slots` keys that aren't placeholders of the element (`title` is accepted for `{{title}}`), a key in both, and fill text containing `{{…}}` (generation would put another child into it). Every error comes back in one result so the model can fix them in one retry. The new tree is built locally from one `getTree()` and saved with one `saveTree()` (`PUT …/tree`), which the backend writes atomically: a failure leaves the tree as it was. Trade-off: an edit made in the UI between that read and write (milliseconds, no model call in between) is overwritten.
 - **Result:** keys and titles of the added nodes, `removedCount`, and `unfilled` placeholders (e.g. `blocks[2] {{item2}}`), which render as nothing.
 - **Pasted content is data.** The system prompt says so explicitly; the model also must not invent URLs or images. As everywhere, the chat renders the model's reply as text only, and fills go only into the email, which the preview shows in the sandboxed iframe.
 - Elements have only `key`, `title` and `value`, so the model judges them by placeholder names and HTML. An optional `description` field (backend + frontend) is a possible follow-up.
@@ -181,9 +201,9 @@ Consequences when changing code:
 
 ### Email preview (`src/editor/Main/Preview/`)
 
-`Preview.tsx` shows the email next to the tree. `renderTemplate.ts` renders the tree in the browser with the same rules as the backend's `POST /generate` (`src/modules/generate/generate-html.ts` in the backend repo); change both together. The preview re-renders whenever `Main` reloads the tree, including after the assistant's changes.
+`Preview.tsx` shows the email next to the tree. `renderTemplate.ts` renders the tree in the browser with the same rules as the backend's `POST /templates/:templateId/generate` (`src/modules/generate/generate-html.ts` in the backend repo); change both together. The preview re-renders whenever `Main` reloads the tree, including after the assistant's changes.
 
-- The email HTML is untrusted, so it goes into `<iframe sandbox="" srcdoc>`: no scripts, forms or popups, and an opaque origin that can't read the key. Don't add `allow-scripts` or `allow-same-origin`; together they would let the email reach the editor's storage.
+- The email HTML is untrusted, so it goes into `<iframe sandbox="" srcdoc>` (`EmailFrame.tsx`; the sent emails drawer uses the same component): no scripts, forms or popups, and an opaque origin that can't read the key. Don't add `allow-scripts` or `allow-same-origin`; together they would let the email reach the editor's storage.
 - A srcdoc iframe inherits the page's CSP. That's why the policy allows `https:` images, fonts and stylesheets: emails load them from their own hosts.
 - `e2e/preview.spec.ts` checks that the preview renders, a remote image loads and a script in the email doesn't run.
 
