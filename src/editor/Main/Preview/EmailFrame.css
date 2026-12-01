@@ -1,0 +1,8 @@
+.email-frame {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 8px;
+  /* The email itself stays white in the dark theme, as mail clients show it. */
+  background: #fff;
+}
