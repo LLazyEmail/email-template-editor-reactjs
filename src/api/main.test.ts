@@ -4,12 +4,20 @@ import {
   API_URL,
   addElement,
   addTreeNode,
+  createTemplate,
   deleteElement,
+  deleteTemplate,
   deleteTreeNode,
   generate,
   getAllElements,
+  getSentEmail,
+  getTemplate,
   getTree,
+  listSentEmails,
+  listTemplates,
+  renameTemplate,
   saveTree,
+  sendEmail,
   updateElement,
   updateTreeNode,
 } from "./main";
@@ -19,6 +27,7 @@ vi.mock("axios", () => ({
 }));
 
 const http = vi.mocked(axios);
+const T1 = `${API_URL}/templates/t1`;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -32,58 +41,92 @@ describe("api client", () => {
     expect(API_URL).toBe("http://localhost:9000");
   });
 
-  it("generate resolves to the link from the response", async () => {
-    http.post.mockResolvedValueOnce({ data: { url: "http://localhost:9000/out.html" } });
+  it("lists, creates, reads, renames and deletes templates", async () => {
+    await expect(listTemplates()).resolves.toEqual({ ok: "get" });
+    expect(http.get).toHaveBeenCalledWith(`${API_URL}/templates`);
 
-    await expect(generate()).resolves.toBe("http://localhost:9000/out.html");
-    expect(http.post).toHaveBeenCalledWith(`${API_URL}/generate`);
+    await expect(createTemplate({ name: "Weekly" })).resolves.toEqual({ ok: "post" });
+    expect(http.post).toHaveBeenCalledWith(`${API_URL}/templates`, { name: "Weekly" });
+
+    await getTemplate("t1");
+    expect(http.get).toHaveBeenCalledWith(T1);
+
+    await renameTemplate("t1", { name: "Monthly" });
+    expect(http.patch).toHaveBeenCalledWith(T1, { name: "Monthly" });
+
+    await deleteTemplate("t1");
+    expect(http.delete).toHaveBeenCalledWith(T1);
   });
 
-  it("reads and saves the tree", async () => {
-    await expect(getTree()).resolves.toEqual({ ok: "get" });
-    expect(http.get).toHaveBeenCalledWith(`${API_URL}/tree`);
+  it("URL-encodes the template id", async () => {
+    await getTree("a/b");
+    expect(http.get).toHaveBeenCalledWith(`${API_URL}/templates/a%2Fb/tree`);
+  });
+
+  it("generate resolves to the link from the response", async () => {
+    http.post.mockResolvedValueOnce({ data: { url: "http://localhost:9000/t1.html" } });
+
+    await expect(generate("t1")).resolves.toBe("http://localhost:9000/t1.html");
+    expect(http.post).toHaveBeenCalledWith(`${T1}/generate`);
+  });
+
+  it("reads and saves the template's tree", async () => {
+    await expect(getTree("t1")).resolves.toEqual({ ok: "get" });
+    expect(http.get).toHaveBeenCalledWith(`${T1}/tree`);
 
     const treeData = [{ title: "root", key: "1", value: "<p>hi</p>", children: [] }];
-    await saveTree({ treeData });
-    expect(http.put).toHaveBeenCalledWith(`${API_URL}/tree`, { treeData });
+    await saveTree("t1", { treeData });
+    expect(http.put).toHaveBeenCalledWith(`${T1}/tree`, { treeData });
   });
 
   it("sends the node key in the path, URL-encoded, and the rest as the body", async () => {
-    await updateTreeNode({ key: "a/b c", title: "T", value: "V" });
-    expect(http.patch).toHaveBeenCalledWith(`${API_URL}/tree/nodes/a%2Fb%20c`, {
+    await updateTreeNode("t1", { key: "a/b c", title: "T", value: "V" });
+    expect(http.patch).toHaveBeenCalledWith(`${T1}/tree/nodes/a%2Fb%20c`, {
       title: "T",
       value: "V",
     });
 
-    await deleteTreeNode({ key: "2026-01-01T00:00:00.000Z1" });
-    expect(http.delete).toHaveBeenCalledWith(`${API_URL}/tree/nodes/2026-01-01T00%3A00%3A00.000Z1`);
+    await deleteTreeNode("t1", { key: "2026-01-01T00:00:00.000Z1" });
+    expect(http.delete).toHaveBeenCalledWith(`${T1}/tree/nodes/2026-01-01T00%3A00%3A00.000Z1`);
   });
 
   it("adds a tree node with the whole payload", async () => {
     const node = { parentKey: "1", item: { key: "2", title: "T", value: "V", children: [] } };
-    await addTreeNode(node);
-    expect(http.post).toHaveBeenCalledWith(`${API_URL}/tree/nodes`, node);
+    await addTreeNode("t1", node);
+    expect(http.post).toHaveBeenCalledWith(`${T1}/tree/nodes`, node);
   });
 
-  it("manages elements under /elements", async () => {
-    await getAllElements();
-    expect(http.get).toHaveBeenCalledWith(`${API_URL}/elements`);
+  it("manages the template's elements", async () => {
+    await getAllElements("t1");
+    expect(http.get).toHaveBeenCalledWith(`${T1}/elements`);
 
-    await addElement({ key: "k", title: "T", value: "V" });
-    expect(http.post).toHaveBeenCalledWith(`${API_URL}/elements`, {
+    await addElement("t1", { key: "k", title: "T", value: "V" });
+    expect(http.post).toHaveBeenCalledWith(`${T1}/elements`, {
       key: "k",
       title: "T",
       value: "V",
     });
 
-    await updateElement({ key: "k#1", title: "T2", value: "V2" });
-    expect(http.patch).toHaveBeenCalledWith(`${API_URL}/elements/k%231`, {
+    await updateElement("t1", { key: "k#1", title: "T2", value: "V2" });
+    expect(http.patch).toHaveBeenCalledWith(`${T1}/elements/k%231`, {
       title: "T2",
       value: "V2",
     });
 
-    await deleteElement({ key: "k#1" });
-    expect(http.delete).toHaveBeenCalledWith(`${API_URL}/elements/k%231`);
+    await deleteElement("t1", { key: "k#1" });
+    expect(http.delete).toHaveBeenCalledWith(`${T1}/elements/k%231`);
+  });
+
+  it("sends a template and reads the sent-emails log", async () => {
+    const body = { to: ["a@example.com"], subject: "Hi" };
+    await expect(sendEmail("t1", body)).resolves.toEqual({ ok: "post" });
+    expect(http.post).toHaveBeenCalledWith(`${T1}/send`, body);
+
+    await listSentEmails();
+    expect(http.get).toHaveBeenCalledWith(`${API_URL}/sent-emails`);
+
+    await getSentEmail("s 1");
+    expect(http.get).toHaveBeenCalledWith(`${API_URL}/sent-emails/s%201`);
   });
 
   it("passes backend errors to the caller", async () => {
@@ -92,6 +135,6 @@ describe("api client", () => {
     });
     http.delete.mockRejectedValueOnce(error);
 
-    await expect(deleteTreeNode({ key: "missing" })).rejects.toBe(error);
+    await expect(deleteTreeNode("t1", { key: "missing" })).rejects.toBe(error);
   });
 });

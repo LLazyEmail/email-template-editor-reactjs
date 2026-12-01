@@ -9,7 +9,7 @@ const { TextArea } = Input;
 
 const { Option } = Select;
 
-const AddElementForm = ({ onCancel, onSubmit, data }: AddElementFormProps) => {
+const AddElementForm = ({ templateId, onCancel, onSubmit, data }: AddElementFormProps) => {
   const [form] = Form.useForm();
   const elementKey = Form.useWatch("elementKey", form);
   const [elements, setElements] = useState<Element[]>([]);
@@ -39,10 +39,10 @@ const AddElementForm = ({ onCancel, onSubmit, data }: AddElementFormProps) => {
   // };
 
   useEffect(() => {
-    getAllElements().then((data) => {
+    getAllElements(templateId).then((data) => {
       setElements(data);
     });
-  }, []);
+  }, [templateId]);
 
   const elementIdOptions = elements.map((element) => ({
     value: element.key,

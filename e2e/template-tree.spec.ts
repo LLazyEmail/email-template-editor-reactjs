@@ -1,4 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
+import { EDITOR_PATH, mockTemplate } from "./backend";
 
 const tree = [
   { title: "root", key: "1", value: "<html><body>{{content}}</body></html>", children: [] },
@@ -17,9 +18,10 @@ async function waitUntilStill(locator: Locator) {
 }
 
 test("right-clicking a tree node opens its Add / Edit / Delete menu", async ({ page }) => {
-  await page.route("**/tree", (route) => route.fulfill({ json: tree }));
-  await page.route("**/elements", (route) => route.fulfill({ json: [] }));
-  await page.goto("/");
+  await page.route("**/templates/t1/tree", (route) => route.fulfill({ json: tree }));
+  await page.route("**/templates/t1/elements", (route) => route.fulfill({ json: [] }));
+  await mockTemplate(page);
+  await page.goto(EDITOR_PATH);
   // The lazy chat panel renders only after hydration; clicking the header before that is lost.
   await expect(page.getByLabel("Message")).toBeVisible();
 

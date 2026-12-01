@@ -1,5 +1,6 @@
-import Main from "../src/editor/Main/Main";
+import { redirect } from "next/navigation";
 
+/** The editor opens from the templates list, so the home page is that list. */
 export default function HomePage() {
-  return <Main />;
+  redirect("/templates");
 }

@@ -17,6 +17,8 @@ import { errorMessage } from "../../../api/errors";
 import AiSettingsModal from "./AiSettingsModal";
 
 interface ChatPanelProps {
+  /** The template the assistant changes. Remount the panel (`key`) to start a fresh chat for another one. */
+  templateId: string;
   onChange: (resource: ChangedResource) => void;
 }
 
@@ -68,7 +70,7 @@ function initialSettings(): AiSettings {
  * Chat with an LLM that edits the template through tools. All model output is rendered
  * as plain text (never as HTML): it can echo node content, which is untrusted.
  */
-const ChatPanel = ({ onChange }: ChatPanelProps) => {
+const ChatPanel = ({ templateId, onChange }: ChatPanelProps) => {
   const [settings, setSettings] = useState<AiSettings>({ provider: "google", model: "" });
   const [hasKey, setHasKey] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -144,6 +146,7 @@ const ChatPanel = ({ onChange }: ChatPanelProps) => {
         model: createModel({ ...settings, apiKey: stored.apiKey }),
         messages,
         tools: createEditorTools({
+          templateId,
           confirm,
           onChange,
           onToolEvent: (event) => append({ kind: "tool", text: event.summary, ok: event.ok }),

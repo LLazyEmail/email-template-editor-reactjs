@@ -74,19 +74,245 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tree": {
+    "/templates": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get the whole template tree */
+        /** List templates, most recently changed first */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Template summaries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TemplateSummary"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create an empty template */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateTemplateBody"];
+                };
+            };
+            responses: {
+                /** @description The new template */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TemplateSummary"];
+                    };
+                };
+                /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Body too large (PAYLOAD_TOO_LARGE) */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Template id */
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        /** Get a template's name and timestamps */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Template id */
+                    templateId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Template summary */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TemplateSummary"];
+                    };
+                };
+                /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a template and its generated file (sent-email log entries are kept) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Template id */
+                    templateId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Rename a template */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Template id */
+                    templateId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTemplateBody"];
+                };
+            };
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/templates/{templateId}/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Template id */
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        /** Get the template's whole tree */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Template id */
+                    templateId: string;
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -100,14 +326,35 @@ export interface paths {
                         "application/json": components["schemas"]["TreeNode"][];
                     };
                 };
+                /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
             };
         };
-        /** Replace the whole template tree */
+        /** Replace the template's whole tree */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description Template id */
+                    templateId: string;
+                };
                 cookie?: never;
             };
             requestBody: {
@@ -125,6 +372,15 @@ export interface paths {
                 };
                 /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -159,11 +415,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tree/nodes": {
+    "/templates/{templateId}/tree/nodes": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Template id */
+                templateId: string;
+            };
             cookie?: never;
         };
         get?: never;
@@ -173,7 +432,10 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description Template id */
+                    templateId: string;
+                };
                 cookie?: never;
             };
             requestBody: {
@@ -200,7 +462,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Not found (NOT_FOUND) */
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -235,11 +497,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tree/nodes/{key}": {
+    "/templates/{templateId}/tree/nodes/{key}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description Template id */
+                templateId: string;
                 /** @description Tree node key, URL-encoded */
                 key: string;
             };
@@ -254,6 +518,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
+                    /** @description Template id */
+                    templateId: string;
                     /** @description Tree node key, URL-encoded */
                     key: string;
                 };
@@ -268,7 +534,16 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Not found (NOT_FOUND) */
+                /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -287,6 +562,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
+                    /** @description Template id */
+                    templateId: string;
                     /** @description Tree node key, URL-encoded */
                     key: string;
                 };
@@ -314,7 +591,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Not found (NOT_FOUND) */
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -327,19 +604,25 @@ export interface paths {
         };
         trace?: never;
     };
-    "/elements": {
+    "/templates/{templateId}/elements": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Template id */
+                templateId: string;
+            };
             cookie?: never;
         };
-        /** List library elements */
+        /** List the template's library elements */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description Template id */
+                    templateId: string;
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -353,6 +636,24 @@ export interface paths {
                         "application/json": components["schemas"]["Element"][];
                     };
                 };
+                /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
             };
         };
         put?: never;
@@ -361,7 +662,10 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description Template id */
+                    templateId: string;
+                };
                 cookie?: never;
             };
             requestBody: {
@@ -381,6 +685,15 @@ export interface paths {
                 };
                 /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -414,11 +727,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/elements/{key}": {
+    "/templates/{templateId}/elements/{key}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description Template id */
+                templateId: string;
                 /** @description Element key, URL-encoded */
                 key: string;
             };
@@ -433,6 +748,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
+                    /** @description Template id */
+                    templateId: string;
                     /** @description Element key, URL-encoded */
                     key: string;
                 };
@@ -447,7 +764,16 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Not found (NOT_FOUND) */
+                /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -466,6 +792,8 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
+                    /** @description Template id */
+                    templateId: string;
                     /** @description Element key, URL-encoded */
                     key: string;
                 };
@@ -493,7 +821,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Not found (NOT_FOUND) */
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -506,21 +834,27 @@ export interface paths {
         };
         trace?: never;
     };
-    "/generate": {
+    "/templates/{templateId}/generate": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Template id */
+                templateId: string;
+            };
             cookie?: never;
         };
         get?: never;
         put?: never;
-        /** Render the tree into an HTML file and return its URL */
+        /** Render the tree into <templateId>.html and return its URL */
         post: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description Template id */
+                    templateId: string;
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -532,6 +866,24 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["GenerateResponse"];
+                    };
+                };
+                /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description Template tree is empty (TREE_EMPTY) */
@@ -551,10 +903,208 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/templates/{templateId}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Template id */
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Render the template and log it as sent (no email is delivered yet) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Template id */
+                    templateId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SendEmailBody"];
+                };
+            };
+            responses: {
+                /** @description The log entry */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SentEmailSummary"];
+                    };
+                };
+                /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Body too large (PAYLOAD_TOO_LARGE) */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Template tree is empty (TREE_EMPTY) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sent-emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List logged sends, newest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Log entries without HTML */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SentEmailSummary"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sent-emails/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sent email id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Get a logged send with its HTML snapshot */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Sent email id */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The log entry */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SentEmail"];
+                    };
+                };
+                /** @description Invalid request (VALIDATION_ERROR, INVALID_JSON) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not found (NOT_FOUND): the template, or the key or id in the path */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        TemplateSummary: {
+            id: string;
+            name: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 timestamp
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 timestamp
+             */
+            updatedAt: string;
+        };
+        CreateTemplateBody: {
+            name: string;
+        };
+        UpdateTemplateBody: {
+            name: string;
+        };
         TreeNode: {
             key: string;
             title: string;
@@ -591,6 +1141,48 @@ export interface components {
         GenerateResponse: {
             /** @description Absolute URL of the generated HTML file */
             url: string;
+        };
+        SendEmailBody: {
+            to: string[];
+            subject: string;
+        };
+        SentEmailSummary: {
+            id: string;
+            templateId: string;
+            /** @description Template name at the time of sending */
+            templateName: string;
+            to: string[];
+            subject: string;
+            /**
+             * @description Delivery is not configured yet; sends are only logged
+             * @constant
+             */
+            status: "logged";
+            /**
+             * Format: date-time
+             * @description ISO 8601 timestamp
+             */
+            createdAt: string;
+        };
+        SentEmail: {
+            id: string;
+            templateId: string;
+            /** @description Template name at the time of sending */
+            templateName: string;
+            to: string[];
+            subject: string;
+            /**
+             * @description Delivery is not configured yet; sends are only logged
+             * @constant
+             */
+            status: "logged";
+            /**
+             * Format: date-time
+             * @description ISO 8601 timestamp
+             */
+            createdAt: string;
+            /** @description Snapshot of the rendered template */
+            html: string;
         };
         ErrorResponse: {
             error: {

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { EDITOR_PATH, mockTemplate } from "./backend";
 
 // 1×1 transparent PNG.
 const PIXEL = Buffer.from(
@@ -19,14 +20,16 @@ const tree = [
 
 test("the preview renders the tree, loads remote images and runs no scripts", async ({ page }) => {
   let imageRequested = false;
-  await page.route("**/tree", (route) => route.fulfill({ json: tree }));
-  await page.route("**/elements", (route) => route.fulfill({ json: [] }));
+  await page.route("**/templates/t1/tree", (route) => route.fulfill({ json: tree }));
+  await page.route("**/templates/t1/elements", (route) => route.fulfill({ json: [] }));
   await page.route("https://images.example/**", (route) => {
     imageRequested = true;
     return route.fulfill({ contentType: "image/png", body: PIXEL });
   });
 
-  await page.goto("/");
+  await mockTemplate(page);
+
+  await page.goto(EDITOR_PATH);
 
   const preview = page.frameLocator('iframe[title="Email preview"]');
   await expect(preview.getByRole("heading", { name: "Weekly recipes" })).toBeVisible();

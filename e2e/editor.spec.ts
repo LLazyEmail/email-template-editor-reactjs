@@ -1,17 +1,19 @@
 import { test, expect, type Page } from "@playwright/test";
+import { EDITOR_PATH, mockTemplate } from "./backend";
 
 /** A click before React hydrates is lost. The chat input renders on the client only. */
 const waitForHydration = (page: Page) => expect(page.getByLabel("Message")).toBeVisible();
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/tree", async (route) => {
+  await mockTemplate(page);
+  await page.route("**/templates/t1/tree", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify([]),
     });
   });
-  await page.route("**/elements", async (route) => {
+  await page.route("**/templates/t1/elements", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -21,24 +23,24 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("editor home loads", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(EDITOR_PATH);
   await expect(page.getByRole("button", { name: /add root element/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /generate/i })).toBeVisible();
   await expect(page.getByText(/elements/i)).toBeVisible();
 });
 
 test("add root element opens a modal", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(EDITOR_PATH);
   await waitForHydration(page);
   await page.getByRole("button", { name: /add root element/i }).click();
   await expect(page.getByText(/add root element/i).nth(1)).toBeVisible();
 });
 
 test("the assistant is always on screen and manual editing is collapsed", async ({ page }) => {
-  await page.route("**/tree", (route) =>
+  await page.route("**/templates/t1/tree", (route) =>
     route.fulfill({ json: [{ key: "1", title: "root", value: "<p>Hi</p>", children: [] }] }),
   );
-  await page.goto("/");
+  await page.goto(EDITOR_PATH);
 
   await expect(page.getByRole("complementary", { name: "AI assistant" })).toBeVisible();
   await expect(page.getByLabel("Message")).toBeVisible();
@@ -50,7 +52,7 @@ test("the assistant is always on screen and manual editing is collapsed", async 
 });
 
 test("the sidebar links the editor and marks templates as coming soon", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(EDITOR_PATH);
 
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(nav.getByRole("link", { name: "Editor" })).toBeVisible();
@@ -61,7 +63,7 @@ test("the sidebar links the editor and marks templates as coming soon", async ({
 
 test("a theme picked in the header is kept after a reload", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/");
+  await page.goto(EDITOR_PATH);
   await waitForHydration(page);
 
   await page.getByRole("banner").getByRole("button", { name: "Theme: System" }).click();
@@ -77,7 +79,7 @@ test.describe("with a dark OS", () => {
   test.use({ colorScheme: "dark" });
 
   test("the system theme is dark, already in the server-rendered page", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(EDITOR_PATH);
     // Playwright's emulated scheme reaches the Sec-CH-Prefers-Color-Scheme hint from the second
     // request on (a real browser sends the OS value right away), so check the reload.
     const response = await page.reload();

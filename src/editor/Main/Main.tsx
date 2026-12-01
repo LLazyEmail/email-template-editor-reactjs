@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Collapse, Modal, Skeleton, Typography, notification } from "antd";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { saveTree, getTree, generate } from "../../api/main";
 import { SaveTree, TreeNodeData } from "../../api/main.types";
@@ -19,26 +19,31 @@ const ChatPanel = dynamic(() => import("./Chat/ChatPanel"), {
   loading: () => <Skeleton active />,
 });
 
-const Home = () => {
+interface MainProps {
+  /** The template being edited (from the /templates/[id] route). */
+  templateId: string;
+}
+
+const Main = ({ templateId }: MainProps) => {
   const [templateTree, setTemplateTree] = useState<TreeNodeData[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [generatedTemplateLink, setGeneratedTemplateLink] = useState("");
   const [elementsVersion, setElementsVersion] = useState(0);
 
-  const getTreeData = () => {
-    getTree()
+  const getTreeData = useCallback(() => {
+    getTree(templateId)
       .then((data) => {
         setTemplateTree(data);
       })
       .catch(notifyError("Could not load the template tree"));
-  };
+  }, [templateId]);
 
   useEffect(() => {
     getTreeData();
-  }, []);
+  }, [getTreeData]);
 
   const onHandleGenerate = () => {
-    generate()
+    generate(templateId)
       .then((link) => {
         notification.success({ title: "Generated successfully" });
         setGeneratedTemplateLink(link);
@@ -55,7 +60,7 @@ const Home = () => {
       { title: "root", key: "1", value: values.value, children: [] },
     ];
 
-    saveTree({ treeData: root })
+    saveTree(templateId, { treeData: root })
       .then(() => {
         setIsModalOpen(false);
         getTreeData();
@@ -103,7 +108,8 @@ const Home = () => {
         <aside className="editor-chat" aria-label="AI assistant">
           <Typography.Title level={5}>AI assistant</Typography.Title>
           <div className="editor-chat-body">
-            <ChatPanel onChange={onAssistantChange} />
+            {/* A fresh chat per template: the history talks about this template's tree. */}
+            <ChatPanel key={templateId} templateId={templateId} onChange={onAssistantChange} />
           </div>
         </aside>
 
@@ -118,12 +124,18 @@ const Home = () => {
               {
                 key: "tree",
                 label: "Template tree",
-                children: <TemplateTree treeData={templateTree} refresh={getTreeData} />,
+                children: (
+                  <TemplateTree
+                    templateId={templateId}
+                    treeData={templateTree}
+                    refresh={getTreeData}
+                  />
+                ),
               },
               {
                 key: "elements",
                 label: "Elements",
-                children: <Elements refreshKey={elementsVersion} />,
+                children: <Elements templateId={templateId} refreshKey={elementsVersion} />,
               },
             ]}
           />
@@ -133,4 +145,4 @@ const Home = () => {
   );
 };
 
-export default Home;
+export default Main;
