@@ -67,7 +67,10 @@ describe("SentEmailsPage", () => {
     const frame = await within(drawer).findByTitle("Sent email");
     expect(frame).toHaveAttribute("srcdoc", "<h1>Recipes</h1>");
     expect(frame).toHaveAttribute("sandbox", "");
-    expect(within(drawer).getByText(digest.to.join(", "))).toBeInTheDocument();
+    // The drawer lists every recipient, not just the first few.
+    for (const address of digest.to) {
+      expect(within(drawer).getByText(address)).toBeInTheDocument();
+    }
     expect(getSentEmail).toHaveBeenCalledTimes(1);
     expect(getSentEmail).toHaveBeenCalledWith("s1");
   });

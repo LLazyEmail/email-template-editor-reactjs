@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Form, Input, Modal, Select, notification } from "antd";
+import { Alert, Button, Form, Input, Modal, Select, notification } from "antd";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import { sendEmail } from "../../../api/main";
@@ -84,6 +84,12 @@ const SendEmailModal = ({ open, templateId, defaultSubject, onClose }: SendEmail
         </Form>
       )}
     >
+      <Alert
+        type="info"
+        showIcon
+        title="Delivery is not configured yet. Sending records the email in Sent emails without delivering it."
+        style={{ marginBlock: 16 }}
+      />
       <Form.Item
         name="to"
         label="To"

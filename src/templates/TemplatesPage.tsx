@@ -64,15 +64,21 @@ const TemplatesPage = () => {
     {
       title: "Last changed",
       dataIndex: "updatedAt",
-      render: formatDate,
+      width: 210,
+      render: (iso: string) => (
+        <Typography.Text type="secondary">{formatDate(iso)}</Typography.Text>
+      ),
     },
     {
       title: "Actions",
       key: "actions",
+      align: "end",
+      width: 170,
       render: (_, template) => (
-        <Space>
+        <Space size={4}>
           <Button
             type="link"
+            size="small"
             icon={<EditOutlined />}
             aria-label={`Rename ${template.name}`}
             onClick={() => setRenaming(template)}
@@ -88,6 +94,7 @@ const TemplatesPage = () => {
           >
             <Button
               type="link"
+              size="small"
               danger
               icon={<DeleteOutlined />}
               aria-label={`Delete ${template.name}`}
@@ -102,7 +109,7 @@ const TemplatesPage = () => {
 
   return (
     <main className="page">
-      <Flex className="page-header" justify="space-between" align="center">
+      <Flex className="page-header" justify="space-between" align="center" wrap gap="8px 16px">
         <Typography.Title level={3} className="page-title">
           Templates
         </Typography.Title>
@@ -117,6 +124,8 @@ const TemplatesPage = () => {
         dataSource={templates}
         loading={loading}
         pagination={false}
+        // Narrow screens scroll the table, not the page.
+        scroll={{ x: 640 }}
         locale={{
           emptyText: loading ? (
             " "

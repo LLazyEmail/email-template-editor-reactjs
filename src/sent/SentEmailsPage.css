@@ -10,6 +10,24 @@
   text-align: start;
 }
 
+/* Tags sit in a flex row with a gap: drop antd's own end margin, let long addresses wrap. */
+.sent-recipients .ant-tag,
+.sent-status.ant-tag {
+  margin-inline-end: 0;
+}
+
+.sent-recipient.ant-tag {
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-all;
+}
+
+/* A long subject wraps in the drawer title instead of running under the close button. */
+.sent-drawer .ant-drawer-title {
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
 .sent-email {
   height: 100%;
 }
