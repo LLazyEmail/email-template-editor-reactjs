@@ -24,24 +24,34 @@ beforeEach(() => {
 
 describe("Elements", () => {
   it("lists the elements from the backend", async () => {
-    render(<Elements />);
+    render(<Elements templateId="t1" />);
 
     expect(await screen.findByText("Header")).toBeInTheDocument();
     expect(getAllElements).toHaveBeenCalledTimes(1);
+    expect(getAllElements).toHaveBeenCalledWith("t1");
   });
 
   it("reloads the list when refreshKey changes", async () => {
-    const { rerender } = render(<Elements refreshKey={0} />);
+    const { rerender } = render(<Elements templateId="t1" refreshKey={0} />);
     await screen.findByText("Header");
 
-    rerender(<Elements refreshKey={1} />);
+    rerender(<Elements templateId="t1" refreshKey={1} />);
 
     await waitFor(() => expect(getAllElements).toHaveBeenCalledTimes(2));
   });
 
+  it("loads the library of another template when templateId changes", async () => {
+    const { rerender } = render(<Elements templateId="t1" />);
+    await screen.findByText("Header");
+
+    rerender(<Elements templateId="t2" />);
+
+    await waitFor(() => expect(getAllElements).toHaveBeenLastCalledWith("t2"));
+  });
+
   it("adds an element from the modal and reloads the list", async () => {
     const user = userEvent.setup();
-    render(<Elements />);
+    render(<Elements templateId="t1" />);
     await screen.findByText("Header");
 
     await user.click(screen.getByRole("button", { name: "Add element" }));
@@ -52,6 +62,7 @@ describe("Elements", () => {
 
     await waitFor(() =>
       expect(addElement).toHaveBeenCalledWith(
+        "t1",
         expect.objectContaining({ title: "Footer", value: "<p>bye</p>" }),
       ),
     );
@@ -60,7 +71,7 @@ describe("Elements", () => {
 
   it("edits an element with its key", async () => {
     const user = userEvent.setup();
-    render(<Elements />);
+    render(<Elements templateId="t1" />);
     await screen.findByText("Header");
 
     await user.click(screen.getByRole("button", { name: "edit" }));
@@ -72,7 +83,7 @@ describe("Elements", () => {
     await user.click(within(dialog).getByRole("button", { name: "Submit" }));
 
     await waitFor(() =>
-      expect(updateElement).toHaveBeenCalledWith({
+      expect(updateElement).toHaveBeenCalledWith("t1", {
         key: "e1",
         title: "Big header",
         value: header.value,
@@ -82,18 +93,18 @@ describe("Elements", () => {
 
   it("deletes an element and reloads the list", async () => {
     const user = userEvent.setup();
-    render(<Elements />);
+    render(<Elements templateId="t1" />);
     await screen.findByText("Header");
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    expect(deleteElement).toHaveBeenCalledWith({ key: "e1" });
+    expect(deleteElement).toHaveBeenCalledWith("t1", { key: "e1" });
     await waitFor(() => expect(getAllElements).toHaveBeenCalledTimes(2));
   });
 
   it("shows why the list could not be loaded and keeps the screen usable", async () => {
     vi.mocked(getAllElements).mockRejectedValue(new Error("Network Error"));
-    render(<Elements />);
+    render(<Elements templateId="t1" />);
 
     await waitFor(() =>
       expect(notification.error).toHaveBeenCalledWith({
@@ -109,7 +120,7 @@ describe("Elements", () => {
       response: { data: { error: { code: "VALIDATION", message: "title is required" } } },
     });
     const user = userEvent.setup();
-    render(<Elements />);
+    render(<Elements templateId="t1" />);
     await screen.findByText("Header");
 
     await user.click(screen.getByRole("button", { name: "Add element" }));

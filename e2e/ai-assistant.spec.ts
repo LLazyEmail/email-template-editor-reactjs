@@ -1,4 +1,5 @@
 import { test, expect, type Request } from "@playwright/test";
+import { EDITOR_PATH, mockTemplate } from "./backend";
 
 const API_KEY = "test-gemini-key";
 
@@ -19,15 +20,15 @@ test("assistant adds a node with the user's own Gemini key", async ({ page }) =>
     if (/Content Security Policy/i.test(message.text())) cspViolations.push(message.text());
   });
 
-  await page.route("**/tree", (route) => {
+  await page.route("**/templates/t1/tree", (route) => {
     backendRequests.push(route.request());
     return route.fulfill({ json: tree });
   });
-  await page.route("**/elements", (route) => {
+  await page.route("**/templates/t1/elements", (route) => {
     backendRequests.push(route.request());
     return route.fulfill({ json: [] });
   });
-  await page.route("**/tree/nodes", (route) => {
+  await page.route("**/templates/t1/tree/nodes", (route) => {
     backendRequests.push(route.request());
     addedNode = route.request().postDataJSON();
     return route.fulfill({ status: 201, json: {} });
@@ -50,7 +51,9 @@ test("assistant adds a node with the user's own Gemini key", async ({ page }) =>
     return route.fulfill({ json: body });
   });
 
-  await page.goto("/");
+  await mockTemplate(page);
+
+  await page.goto(EDITOR_PATH);
   await page.getByRole("button", { name: "Add key" }).click();
   await page.getByLabel("API key").fill(API_KEY);
   await page.getByRole("button", { name: "Save" }).click();

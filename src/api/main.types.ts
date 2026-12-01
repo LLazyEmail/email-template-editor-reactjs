@@ -28,3 +28,19 @@ export type AddElement = Schemas["CreateElementBody"];
 export type UpdateElement = { key: string } & Schemas["UpdateElementBody"];
 
 export type DeleteElement = { key: string };
+
+/** A template without its tree and elements, as listed on the templates page. */
+export type TemplateSummary = Schemas["TemplateSummary"];
+
+export type CreateTemplate = Schemas["CreateTemplateBody"];
+
+export type UpdateTemplate = Schemas["UpdateTemplateBody"];
+
+/** POST /templates/:templateId/send: recipients (1–50 addresses) and the subject. */
+export type SendEmail = Schemas["SendEmailBody"];
+
+/** A sent-emails log entry without the HTML. Status is "logged": delivery is not configured yet. */
+export type SentEmailSummary = Schemas["SentEmailSummary"];
+
+/** A log entry with the HTML snapshot that was rendered when it was sent. */
+export type SentEmail = Schemas["SentEmail"];

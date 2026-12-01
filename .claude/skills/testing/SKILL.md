@@ -14,7 +14,11 @@ description: "Write and fix tests for the email template editor. Use when adding
 
 ```ts
 // Mock every function the component under test (and its children) imports.
+// Tree, element, generate and send functions take the template id first: getTree("t1").
 vi.mock("@/api/main", () => ({
+  getTemplate: vi.fn(() =>
+    Promise.resolve({ id: "t1", name: "Weekly digest", createdAt: "", updatedAt: "" }),
+  ),
   getTree: vi.fn(() => Promise.resolve([])),
   saveTree: vi.fn(() => Promise.resolve({})),
   generate: vi.fn(() => Promise.resolve("")),
@@ -41,7 +45,8 @@ Run: `npm test`. Coverage: `npm run test:coverage` (HTML report in `coverage/`).
 ## E2E (Playwright)
 
 - Config: `playwright.config.ts`. Specs: `e2e/`.
-- Intercept `/tree` and `/elements` with `page.route` so tests do not need the backend.
+- Intercept the backend with `page.route` so tests do not need it. The editor is at `/templates/t1`: mock `GET /templates/t1` with `mockTemplate(page)` from `e2e/backend.ts`, and `**/templates/t1/tree` / `**/templates/t1/elements`. Give backend URLs in full (`API_URL` from `e2e/backend.ts`) when the path could also match a page, e.g. `/templates` or `/templates/t1`.
+- Components that use `useRouter()` (`TemplatesPage`, `SendEmailModal`, and so `Main`) need `vi.mock("next/navigation", …)` in unit tests.
 - Mock AI providers with `page.route` too (see `e2e/ai-assistant.spec.ts`), and check the key never reaches our backend.
 - `e2e/csp.spec.ts` guards the Content-Security-Policy; update it when adding an origin.
 - Run: `npm run test:e2e`

@@ -56,19 +56,31 @@ The tree, the Elements library and the modals follow the theme too.
 
 ### Regenerating the screenshots
 
-Start the backend on `:9000` with the sample `db.json` and run `npm run dev`. Then capture the editor at 1440×900 (device scale 2) with the `theme` cookie set to `light`: the overview, the preview scrolled to the first recipe row, both panels expanded (capture the panels only), and the **edit** modal of `{{recipeCard}}`. Repeat with `theme=dark` for the theme menu open, the panels and the edit modal (`-dark` suffix). Hide the Next.js dev badge before you capture.
+Start the backend on `:9000` with the sample `db.json` and run `npm run dev`. Then open the sample template from `/templates` and capture the editor at 1440×900 (device scale 2) with the `theme` cookie set to `light`: the overview, the preview scrolled to the first recipe row, both panels expanded (capture the panels only), and the **edit** modal of `{{recipeCard}}`. Repeat with `theme=dark` for the theme menu open, the panels and the edit modal (`-dark` suffix). Hide the Next.js dev badge before you capture.
 
 ## How it works
 
+The app has three pages, reachable from the sidebar:
+
+| Page              | What it does                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `/templates`      | All templates: create, rename, delete, or open one in the editor. `/` redirects here.                   |
+| `/templates/[id]` | The editor for one template: preview, AI assistant, tree and elements, **Generate** and **Send email**. |
+| `/sent`           | The log of sent emails, newest first, filterable by template; a row opens the email as it was sent.     |
+
+Each template has its own tree and its own elements library. **Send email** does not deliver anything yet: the backend renders the template and records it (recipients, subject, HTML) in the sent emails log.
+
 ```mermaid
 flowchart LR
-  User[Author] --> UI[Editor UI]
+  User[Author] --> List[Templates list]
+  List -->|open| UI[Editor UI]
   UI --> Tree[Template tree]
   UI --> Lib[Elements library]
-  UI -->|Generate| API[Backend API]
+  UI -->|Generate / Send| API[Backend API]
   Tree -->|load / save / update| API
   Lib -->|CRUD| API
   API --> HTML[Generated HTML]
+  API --> Log[Sent emails log]
 ```
 
 ```mermaid
@@ -76,19 +88,24 @@ sequenceDiagram
   participant U as User
   participant UI as Editor
   participant API as Backend
-  U->>UI: Open app
-  UI->>API: GET /tree
+  U->>UI: Open a template from /templates
+  UI->>API: GET /templates/:id/tree
   API-->>UI: Current tree
   U->>UI: Add / edit / delete nodes
   UI->>API: save / update / add / delete
   U->>UI: Generate
-  UI->>API: POST /generate
+  UI->>API: POST /templates/:id/generate
   API-->>UI: { url } of generated HTML
   UI-->>U: Open generated template
+  U->>UI: Send email (to, subject)
+  UI->>API: POST /templates/:id/send
+  API-->>UI: Log entry (status "logged")
 ```
 
 ## Features
 
+- Several templates, each with its own tree and elements, listed on one page
+- Send a template to a list of addresses; sent emails are kept in a log you can browse (delivery itself is not connected yet)
 - Add a root element and grow a template tree
 - Context menu on each node: add, edit, delete
 - Live preview of the email next to the AI assistant
@@ -105,13 +122,17 @@ sequenceDiagram
 ```mermaid
 flowchart TB
   subgraph Frontend[This repo]
-    Page[app/page.tsx]
+    Page["app/templates/[id]/page.tsx"]
+    List[src/templates]
+    Sent[src/sent]
     Main[Main.tsx]
     Tree[TemplateTree]
     Elements[Elements]
     Client[src/api/main.ts]
   end
   Page --> Main
+  List --> Client
+  Sent --> Client
   Main --> Tree
   Main --> Elements
   Main --> Client
@@ -127,7 +148,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000) (it redirects to the templates list).
 
 The frontend expects a backend on port **9000**. Override the base URL with `NEXT_PUBLIC_API_URL`.
 
@@ -162,11 +183,14 @@ The assistant sits on the left of the editor, next to the preview. Open **Settin
 ## Project layout
 
 ```
-app/                    Next.js App Router (layout, page)
+app/                    Next.js App Router (layout; /templates, /templates/[id], /sent)
 src/
   api/                  Axios client and types
   ai/                   AI assistant: providers, tools, agent loop, key storage
-  editor/Main/           Editor UI (tree, elements, forms, AI chat)
+  editor/Main/           Editor UI (tree, elements, forms, AI chat, send dialog)
+  templates/            Templates list page
+  sent/                 Sent emails log page
+  shell/                Sidebar, header and theme
   types/                Shared types
 AGENTS.md               Guide for AI coding agents
 docs/AI_AGENT.md        Extended agent reference

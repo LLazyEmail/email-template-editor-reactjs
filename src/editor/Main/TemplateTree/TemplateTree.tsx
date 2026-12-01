@@ -45,7 +45,7 @@ const TemplateTree = (props: TemplateTreeProps) => {
       add: () => setModalAddElement({ isOpen: true, data: item }),
       edit: () => setModalEditElement({ isOpen: true, data: item }),
       delete: () => {
-        deleteTreeNode({ key: item.key as string })
+        deleteTreeNode(props.templateId, { key: item.key as string })
           .then(() => {
             props.refresh();
           })
@@ -59,7 +59,7 @@ const TemplateTree = (props: TemplateTreeProps) => {
   };
 
   const onSubmitModalEdit = (values: UpdateTreeNode) => {
-    updateTreeNode({
+    updateTreeNode(props.templateId, {
       value: values.value,
       key: values.key,
       title: values.title,
@@ -103,7 +103,7 @@ const TemplateTree = (props: TemplateTreeProps) => {
             value: values.value ?? "",
           });
 
-    addTreeNode(data)
+    addTreeNode(props.templateId, data)
       .then(() => {
         props.refresh();
       })
@@ -161,6 +161,7 @@ const TemplateTree = (props: TemplateTreeProps) => {
       >
         {modalAddElement.data ? (
           <AddElementForm
+            templateId={props.templateId}
             data={modalAddElement.data}
             onSubmit={onSubmitModalAdd}
             onCancel={handleCancelModalAdd}

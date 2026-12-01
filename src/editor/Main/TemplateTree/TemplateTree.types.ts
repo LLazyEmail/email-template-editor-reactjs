@@ -2,6 +2,8 @@ import { TemplateTree } from "../../../types";
 import { Element } from "../../../api/main.types";
 
 export interface TemplateTreeProps {
+  /** The template whose tree is shown; node changes are sent to it. */
+  templateId: string;
   treeData: Record<string, string | object>[];
   refresh: () => void;
 }

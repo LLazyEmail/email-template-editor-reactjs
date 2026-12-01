@@ -2,10 +2,16 @@ import axios from "axios";
 import {
   AddElement,
   AddTreeNode,
+  CreateTemplate,
   DeleteTreeNode,
   GenerateResponse,
   SaveTree,
+  SendEmail,
+  SentEmail,
+  SentEmailSummary,
+  TemplateSummary,
   UpdateElement,
+  UpdateTemplate,
   UpdateTreeNode,
   DeleteElement,
   Element,
@@ -21,31 +27,61 @@ export const API_URL = resolveApiUrl({
 
 const enc = encodeURIComponent;
 
-export const generate = () =>
-  axios.post<GenerateResponse>(`${API_URL}/generate`).then((res) => res.data.url);
+/** The tree, elements, generate and send of one template live under its URL. */
+const templateUrl = (templateId: string) => `${API_URL}/templates/${enc(templateId)}`;
 
-export const getTree = () => axios.get<TreeNodeData[]>(`${API_URL}/tree`).then((res) => res.data);
+export const listTemplates = () =>
+  axios.get<TemplateSummary[]>(`${API_URL}/templates`).then((res) => res.data);
 
-export const saveTree = (data: SaveTree) =>
-  axios.put(`${API_URL}/tree`, data).then((res) => res.data);
+export const createTemplate = (data: CreateTemplate) =>
+  axios.post<TemplateSummary>(`${API_URL}/templates`, data).then((res) => res.data);
 
-export const updateTreeNode = ({ key, ...patch }: UpdateTreeNode) =>
-  axios.patch(`${API_URL}/tree/nodes/${enc(key)}`, patch).then((res) => res.data);
+export const getTemplate = (templateId: string) =>
+  axios.get<TemplateSummary>(templateUrl(templateId)).then((res) => res.data);
 
-export const addTreeNode = (data: AddTreeNode) =>
-  axios.post<TreeNodeData>(`${API_URL}/tree/nodes`, data).then((res) => res.data);
+export const renameTemplate = (templateId: string, data: UpdateTemplate) =>
+  axios.patch(templateUrl(templateId), data).then((res) => res.data);
 
-export const deleteTreeNode = ({ key }: DeleteTreeNode) =>
-  axios.delete(`${API_URL}/tree/nodes/${enc(key)}`).then((res) => res.data);
+export const deleteTemplate = (templateId: string) =>
+  axios.delete(templateUrl(templateId)).then((res) => res.data);
 
-export const getAllElements = () =>
-  axios.get<Element[]>(`${API_URL}/elements`).then((res) => res.data);
+export const generate = (templateId: string) =>
+  axios.post<GenerateResponse>(`${templateUrl(templateId)}/generate`).then((res) => res.data.url);
 
-export const addElement = (data: AddElement) =>
-  axios.post<Element>(`${API_URL}/elements`, data).then((res) => res.data);
+export const getTree = (templateId: string) =>
+  axios.get<TreeNodeData[]>(`${templateUrl(templateId)}/tree`).then((res) => res.data);
 
-export const updateElement = ({ key, ...patch }: UpdateElement) =>
-  axios.patch(`${API_URL}/elements/${enc(key)}`, patch).then((res) => res.data);
+export const saveTree = (templateId: string, data: SaveTree) =>
+  axios.put(`${templateUrl(templateId)}/tree`, data).then((res) => res.data);
 
-export const deleteElement = ({ key }: DeleteElement) =>
-  axios.delete(`${API_URL}/elements/${enc(key)}`).then((res) => res.data);
+export const updateTreeNode = (templateId: string, { key, ...patch }: UpdateTreeNode) =>
+  axios.patch(`${templateUrl(templateId)}/tree/nodes/${enc(key)}`, patch).then((res) => res.data);
+
+export const addTreeNode = (templateId: string, data: AddTreeNode) =>
+  axios.post<TreeNodeData>(`${templateUrl(templateId)}/tree/nodes`, data).then((res) => res.data);
+
+export const deleteTreeNode = (templateId: string, { key }: DeleteTreeNode) =>
+  axios.delete(`${templateUrl(templateId)}/tree/nodes/${enc(key)}`).then((res) => res.data);
+
+export const getAllElements = (templateId: string) =>
+  axios.get<Element[]>(`${templateUrl(templateId)}/elements`).then((res) => res.data);
+
+export const addElement = (templateId: string, data: AddElement) =>
+  axios.post<Element>(`${templateUrl(templateId)}/elements`, data).then((res) => res.data);
+
+export const updateElement = (templateId: string, { key, ...patch }: UpdateElement) =>
+  axios.patch(`${templateUrl(templateId)}/elements/${enc(key)}`, patch).then((res) => res.data);
+
+export const deleteElement = (templateId: string, { key }: DeleteElement) =>
+  axios.delete(`${templateUrl(templateId)}/elements/${enc(key)}`).then((res) => res.data);
+
+/** Renders the template and records it in the sent-emails log. Nothing is delivered yet. */
+export const sendEmail = (templateId: string, data: SendEmail) =>
+  axios.post<SentEmailSummary>(`${templateUrl(templateId)}/send`, data).then((res) => res.data);
+
+/** Newest first, without the HTML. */
+export const listSentEmails = () =>
+  axios.get<SentEmailSummary[]>(`${API_URL}/sent-emails`).then((res) => res.data);
+
+export const getSentEmail = (id: string) =>
+  axios.get<SentEmail>(`${API_URL}/sent-emails/${enc(id)}`).then((res) => res.data);

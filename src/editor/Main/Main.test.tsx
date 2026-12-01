@@ -1,11 +1,25 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { notification } from "antd";
 import { beforeEach, expect, test, vi } from "vitest";
-import { generate, getTree } from "@/api/main";
+import { generate, getAllElements, getTemplate, getTree, saveTree, sendEmail } from "@/api/main";
 import Main from "./Main";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+const template = {
+  id: "t1",
+  name: "Weekly digest",
+  createdAt: "2026-11-01T09:00:00.000Z",
+  updatedAt: "2026-11-30T10:00:00.000Z",
+};
+const notFound = {
+  response: { status: 404, data: { error: { code: "NOT_FOUND", message: "Template not found" } } },
+};
+
 vi.mock("@/api/main", () => ({
+  getTemplate: vi.fn(() => Promise.resolve(template)),
+  sendEmail: vi.fn(() => Promise.resolve({})),
   getTree: vi.fn(() => Promise.resolve([])),
   generate: vi.fn(() => Promise.resolve("")),
   saveTree: vi.fn(() => Promise.resolve({})),
@@ -19,20 +33,79 @@ vi.mock("@/api/main", () => ({
 }));
 
 beforeEach(() => {
+  vi.clearAllMocks();
   // Rendering real notifications leaves antd timers running after jsdom is torn down.
   vi.spyOn(notification, "error").mockImplementation(() => {});
-  vi.mocked(notification.error).mockClear();
+  vi.spyOn(notification, "success").mockImplementation(() => {});
 });
 
-test("renders the editor without crashing", async () => {
-  render(<Main />);
-  expect(await screen.findByText(/Add root element/i)).toBeInTheDocument();
+test("renders the editor for the template it was opened with", async () => {
+  render(<Main templateId="t1" />);
+  expect(await screen.findByRole("heading", { name: "Weekly digest" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Templates/ })).toHaveAttribute("href", "/templates");
+  expect(screen.getByText(/Add root element/i)).toBeInTheDocument();
   expect(screen.getByText(/Generate/i)).toBeInTheDocument();
+  expect(getTemplate).toHaveBeenCalledWith("t1");
+  expect(getTree).toHaveBeenCalledWith("t1");
+});
+
+test("says so when the template does not exist", async () => {
+  vi.mocked(getTemplate).mockRejectedValueOnce(notFound);
+  vi.mocked(getTree).mockRejectedValueOnce(notFound);
+  render(<Main templateId="gone" />);
+
+  expect(await screen.findByText("Template not found")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Back to templates" })).toHaveAttribute(
+    "href",
+    "/templates",
+  );
+  expect(screen.queryByRole("button", { name: "Generate" })).not.toBeInTheDocument();
+  // The page explains it; no error toasts on top.
+  expect(notification.error).not.toHaveBeenCalled();
+});
+
+test("shows an error when the template cannot be loaded", async () => {
+  vi.mocked(getTemplate).mockRejectedValueOnce(new Error("Network Error"));
+  render(<Main templateId="t1" />);
+
+  await waitFor(() =>
+    expect(notification.error).toHaveBeenCalledWith({
+      title: "Could not load the template",
+      description: "Network Error",
+    }),
+  );
+  expect(screen.getByRole("button", { name: "Generate" })).toBeInTheDocument();
+});
+
+test("sends this template from the Send email dialog, once it has content", async () => {
+  vi.mocked(getTree).mockResolvedValueOnce([
+    { key: "1", title: "root", value: "<p>Hi</p>", children: [] },
+  ]);
+  const user = userEvent.setup();
+  render(<Main templateId="t1" />);
+
+  const send = screen.getByRole("button", { name: /Send email/ });
+  expect(send).toBeDisabled();
+  await waitFor(() => expect(send).toBeEnabled());
+  await screen.findByRole("heading", { name: "Weekly digest" });
+
+  await user.click(send);
+  const dialog = await screen.findByRole("dialog", { name: "Send email" });
+  expect(within(dialog).getByLabelText("Subject")).toHaveValue("Weekly digest");
+  await user.type(within(dialog).getByLabelText("To"), "ann@example.com,");
+  await user.click(within(dialog).getByRole("button", { name: "Send" }));
+
+  await waitFor(() =>
+    expect(sendEmail).toHaveBeenCalledWith("t1", {
+      to: ["ann@example.com"],
+      subject: "Weekly digest",
+    }),
+  );
 });
 
 test("shows an error when the template tree cannot be loaded", async () => {
   vi.mocked(getTree).mockRejectedValueOnce(new Error("Network Error"));
-  render(<Main />);
+  render(<Main templateId="t1" />);
 
   await waitFor(() =>
     expect(notification.error).toHaveBeenCalledWith({
@@ -43,12 +116,39 @@ test("shows an error when the template tree cannot be loaded", async () => {
   expect(screen.getByRole("button", { name: "Add root element" })).toBeEnabled();
 });
 
+test("creates the root node in this template", async () => {
+  const user = userEvent.setup();
+  render(<Main templateId="t1" />);
+
+  await user.click(await screen.findByRole("button", { name: "Add root element" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText("Value"), "<p>Hi</p>");
+  await user.click(screen.getByRole("button", { name: "Submit" }));
+
+  await waitFor(() =>
+    expect(saveTree).toHaveBeenCalledWith("t1", {
+      treeData: [{ title: "root", key: "1", value: "<p>Hi</p>", children: [] }],
+    }),
+  );
+});
+
+test("generates this template and shows the link", async () => {
+  vi.mocked(generate).mockResolvedValueOnce("http://localhost:9000/generated/t1.html");
+  const user = userEvent.setup();
+  render(<Main templateId="t1" />);
+
+  await user.click(screen.getByRole("button", { name: "Generate" }));
+
+  expect(await screen.findByText("http://localhost:9000/generated/t1.html")).toBeInTheDocument();
+  expect(generate).toHaveBeenCalledWith("t1");
+});
+
 test("shows an error when generating fails", async () => {
   vi.mocked(generate).mockRejectedValueOnce({
     response: { data: { error: { code: "EMPTY_TREE", message: "The tree is empty" } } },
   });
   const user = userEvent.setup();
-  render(<Main />);
+  render(<Main templateId="t1" />);
 
   await user.click(screen.getByRole("button", { name: "Generate" }));
 
@@ -58,4 +158,13 @@ test("shows an error when generating fails", async () => {
       description: "The tree is empty",
     }),
   );
+});
+
+test("the elements panel shows this template's library", async () => {
+  const user = userEvent.setup();
+  render(<Main templateId="t1" />);
+
+  await user.click(screen.getByRole("button", { name: "Elements" }));
+
+  await waitFor(() => expect(getAllElements).toHaveBeenCalledWith("t1"));
 });

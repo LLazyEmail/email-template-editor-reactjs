@@ -10,3 +10,30 @@ body {
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
 }
+
+/* Spacing shared by every page: list pages and the editor. */
+:root {
+  --page-padding-block: 16px;
+  --page-padding-inline: 24px;
+  --page-header-gap: 16px;
+}
+
+@media (max-width: 960px) {
+  :root {
+    --page-padding-block: 12px;
+    --page-padding-inline: 16px;
+  }
+}
+
+/* List pages (templates, sent emails): a heading row above the content. */
+.page {
+  padding: var(--page-padding-block) var(--page-padding-inline);
+}
+
+.page-header {
+  margin-bottom: var(--page-header-gap);
+}
+
+.page-header .page-title {
+  margin: 0;
+}

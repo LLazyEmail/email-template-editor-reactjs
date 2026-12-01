@@ -1,4 +1,5 @@
 import { test, expect, type Request } from "@playwright/test";
+import { EDITOR_PATH, mockTemplate } from "./backend";
 
 const API_KEY = "test-gemini-key";
 
@@ -86,7 +87,7 @@ test("assistant builds an email from pasted text out of library blocks", async (
   });
 
   // A tiny stateful backend: PUT /tree replaces the tree that GET /tree returns.
-  await page.route("**/tree", (route) => {
+  await page.route("**/templates/t1/tree", (route) => {
     const request = route.request();
     backendRequests.push(request);
     if (request.method() === "PUT") {
@@ -96,11 +97,11 @@ test("assistant builds an email from pasted text out of library blocks", async (
     }
     return route.fulfill({ json: tree });
   });
-  await page.route("**/tree/nodes**", (route) => {
+  await page.route("**/templates/t1/tree/nodes**", (route) => {
     backendRequests.push(route.request());
     return route.fulfill({ status: 500, json: { error: { message: "unexpected per-node call" } } });
   });
-  await page.route("**/elements", (route) => {
+  await page.route("**/templates/t1/elements", (route) => {
     backendRequests.push(route.request());
     return route.fulfill({ json: elements });
   });
@@ -113,7 +114,9 @@ test("assistant builds an email from pasted text out of library blocks", async (
     return route.fulfill({ json: geminiResponse(step) });
   });
 
-  await page.goto("/");
+  await mockTemplate(page);
+
+  await page.goto(EDITOR_PATH);
   await page.getByRole("button", { name: "Add key" }).click();
   await page.getByLabel("API key").fill(API_KEY);
   await page.getByRole("button", { name: "Save" }).click();
