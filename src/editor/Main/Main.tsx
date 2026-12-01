@@ -5,6 +5,7 @@ import { Button, Collapse, Modal, Result, Skeleton, Typography, notification } f
 import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { saveTree, getTemplate, getTree, generate } from "../../api/main";
 import { isNotFound } from "../../api/errors";
 import { SaveTree, TemplateSummary, TreeNodeData } from "../../api/main.types";
@@ -29,6 +30,7 @@ interface MainProps {
 }
 
 const Main = ({ templateId }: MainProps) => {
+  const router = useRouter();
   const [template, setTemplate] = useState<TemplateSummary | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [templateTree, setTemplateTree] = useState<TreeNodeData[]>([]);
@@ -108,7 +110,20 @@ const Main = ({ templateId }: MainProps) => {
           status="404"
           title="Template not found"
           subTitle="It may have been deleted, or the link is wrong."
-          extra={<Link href="/templates">Back to templates</Link>}
+          extra={
+            <Button
+              type="primary"
+              href="/templates"
+              onClick={(event) => {
+                // A plain click navigates inside the app; modified clicks keep the link's behaviour.
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                router.push("/templates");
+              }}
+            >
+              Back to templates
+            </Button>
+          }
         />
       </main>
     );
@@ -116,36 +131,39 @@ const Main = ({ templateId }: MainProps) => {
 
   return (
     <div className="editor">
-      {/* A div: the app header (AppShell) is the page's banner. */}
+      {/* One row for where you are and what you can do, so the editor keeps its height.
+          A div: the app header (AppShell) is the page's banner. */}
       <div className="editor-header">
-        <Link href="/templates" className="editor-back">
-          <ArrowLeftOutlined /> Templates
-        </Link>
-        {/* The skeleton stays outside the heading: a <div> inside <h4> is invalid HTML. */}
-        {template ? (
-          <Typography.Title level={4} className="editor-title">
-            {template.name}
-          </Typography.Title>
-        ) : (
-          <Skeleton.Input active size="small" />
-        )}
-      </div>
-      <div className="editor-toolbar">
-        <Button disabled={Boolean(templateTree.length)} onClick={showModal} type="primary">
-          Add root element
-        </Button>
-        <Button onClick={onHandleGenerate} type="primary">
-          Generate
-        </Button>
-        {/* "Send email", not "Send": the chat's own button is "Send". */}
-        <Button
-          icon={<SendOutlined />}
-          disabled={templateTree.length === 0}
-          onClick={() => setIsSendOpen(true)}
-        >
-          Send email
-        </Button>
-        <Typography.Link onClick={onOpenLink}>{generatedTemplateLink}</Typography.Link>
+        <div className="editor-heading">
+          <Link href="/templates" className="editor-back">
+            <ArrowLeftOutlined /> Templates
+          </Link>
+          {/* The skeleton stays outside the heading: a <div> inside <h4> is invalid HTML. */}
+          {template ? (
+            <Typography.Title level={4} className="editor-title" ellipsis={{ tooltip: true }}>
+              {template.name}
+            </Typography.Title>
+          ) : (
+            <Skeleton.Input active size="small" />
+          )}
+        </div>
+        <div className="editor-toolbar">
+          <Button disabled={Boolean(templateTree.length)} onClick={showModal} type="primary">
+            Add root element
+          </Button>
+          <Button onClick={onHandleGenerate} type="primary">
+            Generate
+          </Button>
+          {/* "Send email", not "Send": the chat's own button is "Send". */}
+          <Button
+            icon={<SendOutlined />}
+            disabled={templateTree.length === 0}
+            onClick={() => setIsSendOpen(true)}
+          >
+            Send email
+          </Button>
+          <Typography.Link onClick={onOpenLink}>{generatedTemplateLink}</Typography.Link>
+        </div>
       </div>
       <SendEmailModal
         open={isSendOpen}

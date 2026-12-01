@@ -5,19 +5,37 @@
   flex-direction: column;
   /* The window minus the app header (AppShell). */
   height: calc(100vh - var(--app-header-height, 0px));
-  padding: 16px 24px;
+  padding: var(--page-padding-block) var(--page-padding-inline);
 }
 
+/* Where you are (left) and what you can do (right) in one row: the preview height below
+   (calc(100vh - 160px)) assumes this row, the editor padding and room for the headers of
+   the collapsed editing panels. */
 .editor-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  flex: none;
+  margin-bottom: var(--page-header-gap);
+}
+
+.editor-heading {
   display: flex;
   align-items: center;
   gap: 16px;
+  min-width: 0;
+}
+
+.editor-heading .editor-back {
   flex: none;
-  margin-bottom: 12px;
+  white-space: nowrap;
 }
 
 .editor-header .editor-title {
   margin: 0;
+  min-width: 0;
 }
 
 .editor-toolbar {
@@ -25,8 +43,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  flex: none;
-  margin-bottom: 16px;
+  min-width: 0;
 }
 
 /* Chat on the left, the email (and manual editing under it) on the right. */
@@ -71,7 +88,6 @@
 @media (max-width: 960px) {
   .editor {
     height: auto;
-    padding: 12px 16px;
   }
 
   .editor-workspace {
