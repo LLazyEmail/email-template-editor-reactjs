@@ -35,6 +35,8 @@ export interface ToolEvent {
 }
 
 export interface EditorToolsOptions {
+  /** The template the assistant works on: every tree, element and generate call goes to it. */
+  templateId: string;
   /** Asks the user before a destructive action. Resolve `false` to cancel it. */
   confirm: (message: string) => Promise<boolean>;
   /** Called after a successful change so the UI can reload that data. */
@@ -139,7 +141,12 @@ const fillsField = z
 const MAX_ELEMENTS_PER_READ = 20;
 const MAX_BLOCKS = 50;
 
-export function createEditorTools({ confirm, onChange, onToolEvent }: EditorToolsOptions): ToolSet {
+export function createEditorTools({
+  templateId,
+  confirm,
+  onChange,
+  onToolEvent,
+}: EditorToolsOptions): ToolSet {
   /**
    * Runs one action, turns failures into a result the model can read and recover from,
    * and reports the outcome to the chat log.
@@ -165,8 +172,8 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
     return result;
   }
 
-  const loadTree = () => getTree();
-  const loadElements = () => getAllElements();
+  const loadTree = () => getTree(templateId);
+  const loadElements = () => getAllElements(templateId);
 
   return {
     get_tree: tool({
@@ -286,7 +293,7 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
             if ((await loadTree()).length > 0) {
               return { ok: false, error: "The tree already has a root node" };
             }
-            await saveTree({
+            await saveTree(templateId, {
               treeData: [{ title: "root", key: createNodeKey(), value: input.value, children: [] }],
             });
             onChange("tree");
@@ -314,7 +321,7 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
             const error = slotError(parent, input.title);
             if (error) return { ok: false, error };
             const data = buildHtmlNode(input);
-            await addTreeNode(data);
+            await addTreeNode(templateId, data);
             onChange("tree");
             return { ok: true, key: data.item.key };
           },
@@ -348,7 +355,7 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
               elementValue: element.value,
               fills: input.fills,
             });
-            await addTreeNode(data);
+            await addTreeNode(templateId, data);
             onChange("tree");
             return { ok: true, key: data.item.key };
           },
@@ -420,7 +427,7 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
               if (!approved) return { ok: false, error: "The user declined replacing the blocks" };
             }
             // One PUT of the whole tree: the backend writes it atomically, so a failure leaves no half-built email.
-            await saveTree({ treeData: replaceNode(tree, plan.parent) });
+            await saveTree(templateId, { treeData: replaceNode(tree, plan.parent) });
             onChange("tree");
             return {
               ok: true,
@@ -458,7 +465,7 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
             }
             const node = findNode(await loadTree(), input.key);
             if (!node) return { ok: false, error: `Node "${input.key}" not found` };
-            await updateTreeNode({
+            await updateTreeNode(templateId, {
               key: input.key,
               title: input.title ?? node.title,
               value: input.value ?? node.value,
@@ -496,7 +503,7 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
               };
             }
             const value = node.value.replace(input.find, () => input.replace);
-            await updateTreeNode({ key: node.key, title: node.title, value });
+            await updateTreeNode(templateId, { key: node.key, title: node.title, value });
             onChange("tree");
             return { ok: true, freePlaceholders: freePlaceholders({ ...node, value }) };
           },
@@ -518,7 +525,7 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
               `Delete node "${node.title}" and ${node.children?.length ?? 0} child node(s)?`,
             );
             if (!approved) return { ok: false, error: "The user declined this deletion" };
-            await deleteTreeNode({ key: input.key });
+            await deleteTreeNode(templateId, { key: input.key });
             onChange("tree");
             return { ok: true };
           },
@@ -536,7 +543,7 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
           input,
           async () => {
             const key = createNodeKey();
-            await addElement({ key, title: input.title, value: input.value });
+            await addElement(templateId, { key, title: input.title, value: input.value });
             onChange("elements");
             return { ok: true, key };
           },
@@ -558,7 +565,7 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
           async () => {
             const element = (await loadElements()).find((item) => item.key === input.key);
             if (!element) return { ok: false, error: `Element "${input.key}" not found` };
-            await updateElement({
+            await updateElement(templateId, {
               key: input.key,
               title: input.title ?? element.title,
               value: input.value ?? element.value,
@@ -582,7 +589,7 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
             if (!element) return { ok: false, error: `Element "${input.key}" not found` };
             const approved = await confirm(`Delete element "${element.title}" from the library?`);
             if (!approved) return { ok: false, error: "The user declined this deletion" };
-            await deleteElement({ key: input.key });
+            await deleteElement(templateId, { key: input.key });
             onChange("elements");
             return { ok: true };
           },
@@ -597,7 +604,7 @@ export function createEditorTools({ confirm, onChange, onToolEvent }: EditorTool
         run(
           "generate",
           input,
-          async () => ({ ok: true, url: await generate() }),
+          async () => ({ ok: true, url: await generate(templateId) }),
           (result) => `Generated: ${result.ok ? String(result.url) : ""}`,
         ),
     }),

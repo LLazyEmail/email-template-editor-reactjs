@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorMessage } from "./errors";
+import { errorMessage, isNotFound } from "./errors";
 
 describe("errorMessage", () => {
   it("prefers the backend's error message", () => {
@@ -34,5 +34,14 @@ describe("errorMessage", () => {
     expect(errorMessage("boom")).toBe("boom");
     expect(errorMessage(null)).toBe("null");
     expect(errorMessage(undefined)).toBe("undefined");
+  });
+});
+
+describe("isNotFound", () => {
+  it("is true only for a 404 response", () => {
+    expect(isNotFound({ response: { status: 404 } })).toBe(true);
+    expect(isNotFound({ response: { status: 500 } })).toBe(false);
+    expect(isNotFound(new Error("Network Error"))).toBe(false);
+    expect(isNotFound(undefined)).toBe(false);
   });
 });

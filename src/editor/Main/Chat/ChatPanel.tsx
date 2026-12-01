@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Input, Space, Spin, Typography } from "antd";
+import { Alert, Button, Input, Space, Spin, Typography, theme } from "antd";
 import type { ModelMessage } from "ai";
 import { MAX_STEPS, runAgent, type AgentStatus } from "../../../ai/agent";
 import { loadAiSettings, loadApiKey, saveAiSettings, type AiSettings } from "../../../ai/keyStore";
@@ -17,6 +17,8 @@ import { errorMessage } from "../../../api/errors";
 import AiSettingsModal from "./AiSettingsModal";
 
 interface ChatPanelProps {
+  /** The template the assistant changes. Remount the panel (`key`) to start a fresh chat for another one. */
+  templateId: string;
   onChange: (resource: ChangedResource) => void;
 }
 
@@ -68,7 +70,7 @@ function initialSettings(): AiSettings {
  * Chat with an LLM that edits the template through tools. All model output is rendered
  * as plain text (never as HTML): it can echo node content, which is untrusted.
  */
-const ChatPanel = ({ onChange }: ChatPanelProps) => {
+const ChatPanel = ({ templateId, onChange }: ChatPanelProps) => {
   const [settings, setSettings] = useState<AiSettings>({ provider: "google", model: "" });
   const [hasKey, setHasKey] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -144,6 +146,7 @@ const ChatPanel = ({ onChange }: ChatPanelProps) => {
         model: createModel({ ...settings, apiKey: stored.apiKey }),
         messages,
         tools: createEditorTools({
+          templateId,
           confirm,
           onChange,
           onToolEvent: (event) => append({ kind: "tool", text: event.summary, ok: event.ok }),
@@ -298,7 +301,11 @@ const ChatMessage = ({ entry }: { entry: ChatEntry }) => {
       </Typography.Paragraph>
     );
   }
-  const isUser = entry.kind === "user";
+  return <ChatBubble isUser={entry.kind === "user"} text={entry.text} />;
+};
+
+const ChatBubble = ({ isUser, text }: { isUser: boolean; text: string }) => {
+  const { token } = theme.useToken();
   return (
     <div style={{ display: "flex", justifyContent: isUser ? "flex-end" : "flex-start" }}>
       <Typography.Paragraph
@@ -308,11 +315,11 @@ const ChatMessage = ({ entry }: { entry: ChatEntry }) => {
           maxWidth: "85%",
           padding: "6px 10px",
           borderRadius: 8,
-          background: isUser ? "#e6f4ff" : "#f5f5f5",
+          background: isUser ? token.colorPrimaryBg : token.colorFillTertiary,
           marginBottom: 8,
         }}
       >
-        {entry.text}
+        {text}
       </Typography.Paragraph>
     </div>
   );

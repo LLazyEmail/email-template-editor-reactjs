@@ -20,7 +20,7 @@ afterEach(() => {
 
 describe("ChatPanel", () => {
   it("asks for an API key before the first message", async () => {
-    render(<ChatPanel onChange={vi.fn()} />);
+    render(<ChatPanel templateId="t1" onChange={vi.fn()} />);
     expect(await screen.findByText("Add your API key to start")).toBeInTheDocument();
   });
 
@@ -33,7 +33,7 @@ describe("ChatPanel", () => {
       responseMessages: [],
     });
 
-    const { container } = render(<ChatPanel onChange={vi.fn()} />);
+    const { container } = render(<ChatPanel templateId="t1" onChange={vi.fn()} />);
     await userEvent.type(screen.getByLabelText("Message"), "hello");
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
@@ -48,7 +48,7 @@ describe("ChatPanel", () => {
     saveApiKey("google", "key", "memory");
     vi.mocked(runAgent).mockResolvedValue({ text: "", hitStepLimit: true, responseMessages: [] });
 
-    render(<ChatPanel onChange={vi.fn()} />);
+    render(<ChatPanel templateId="t1" onChange={vi.fn()} />);
     await userEvent.type(screen.getByLabelText("Message"), "build the issue");
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
@@ -64,7 +64,7 @@ describe("ChatPanel", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(runAgent).mockRejectedValue(new Error("API key not valid"));
 
-    render(<ChatPanel onChange={vi.fn()} />);
+    render(<ChatPanel templateId="t1" onChange={vi.fn()} />);
     await userEvent.type(screen.getByLabelText("Message"), "hello");
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
@@ -80,7 +80,7 @@ describe("ChatPanel", () => {
       responseMessages: [],
     });
 
-    render(<ChatPanel onChange={vi.fn()} />);
+    render(<ChatPanel templateId="t1" onChange={vi.fn()} />);
     await userEvent.type(screen.getByLabelText("Message"), "hello");
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
@@ -107,7 +107,7 @@ describe("ChatPanel", () => {
       }),
     );
 
-    render(<ChatPanel onChange={vi.fn()} />);
+    render(<ChatPanel templateId="t1" onChange={vi.fn()} />);
     await userEvent.type(screen.getByLabelText("Message"), "hey");
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
 

@@ -61,10 +61,10 @@ describe("runAgent", () => {
       model,
       locale: "ru-RU",
       messages: [{ role: "user", content: "Add a paragraph" }],
-      tools: createEditorTools({ confirm: async () => true, onChange }),
+      tools: createEditorTools({ templateId: "t1", confirm: async () => true, onChange }),
     });
 
-    expect(api.addTreeNode).toHaveBeenCalledWith({
+    expect(api.addTreeNode).toHaveBeenCalledWith("t1", {
       parentKey: "1",
       item: expect.objectContaining({ title: "{{content}}", value: "<p>Hi</p>" }),
     });
@@ -115,11 +115,11 @@ describe("building an email from pasted text", () => {
     const result = await runAgent({
       model,
       messages: [{ role: "user", content: "Build the issue: Intro ... Outro" }],
-      tools: createEditorTools({ confirm: async () => true, onChange: vi.fn() }),
+      tools: createEditorTools({ templateId: "t1", confirm: async () => true, onChange: vi.fn() }),
     });
 
     expect(api.saveTree).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(api.saveTree).mock.calls[0][0].treeData[0]).toMatchObject({
+    expect(vi.mocked(api.saveTree).mock.calls[0][1].treeData[0]).toMatchObject({
       value: "<table>{{content}}\n{{block1}}</table>",
       children: [
         { title: "{{content}}", children: [{ value: "Intro" }] },
@@ -138,7 +138,7 @@ describe("building an email from pasted text", () => {
     const result = await runAgent({
       model,
       messages: [{ role: "user", content: "loop" }],
-      tools: createEditorTools({ confirm: async () => true, onChange: vi.fn() }),
+      tools: createEditorTools({ templateId: "t1", confirm: async () => true, onChange: vi.fn() }),
     });
     expect(model.doGenerateCalls).toHaveLength(MAX_STEPS);
     expect(result.hitStepLimit).toBe(true);

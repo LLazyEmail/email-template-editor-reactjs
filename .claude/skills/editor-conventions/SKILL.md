@@ -6,6 +6,7 @@ description: "Change the email template editor UI, AI assistant or API client. U
 # Editor conventions
 
 - Editor UI lives in `src/editor/Main`, not `src/pages` (Next.js would treat `pages` as routes).
+- The editor edits one template: `Main` gets `templateId` from `app/templates/[id]/page.tsx` and passes it to every component that calls the API. The list pages live in `src/templates` and `src/sent`; they reuse `notifyError` and `Preview/EmailFrame` from the editor.
 - Interactive components need `"use client"`.
 - All HTTP calls go through `src/api/main.ts`. Do not call axios from UI files.
 - Types belong in `src/api/main.types.ts` and `src/types`. API types are generated from the backend contract: `npm run api:sync`, never edited by hand in `openapi.types.ts`.

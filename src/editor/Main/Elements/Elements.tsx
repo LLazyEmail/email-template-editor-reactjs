@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Button, Empty, Flex, Listy, Modal } from "antd";
 import { addElement, deleteElement, getAllElements, updateElement } from "../../../api/main";
 import { Element } from "../../../api/main.types";
@@ -11,11 +11,13 @@ import { notifyError } from "../notifyError";
 import "./Elements.css";
 
 interface ElementsProps {
+  /** Elements belong to a template; this one's library is shown and changed. */
+  templateId: string;
   /** Change this value to reload the list after elements were changed elsewhere (e.g. by the AI assistant). */
   refreshKey?: number;
 }
 
-const Elements = ({ refreshKey = 0 }: ElementsProps) => {
+const Elements = ({ templateId, refreshKey = 0 }: ElementsProps) => {
   const [isModalOpenAddElement, setIsModalOpenAddElement] = useState(false);
   const [modalEditElement, setModalEditElement] = useState<ModalState>({
     isOpen: false,
@@ -23,17 +25,17 @@ const Elements = ({ refreshKey = 0 }: ElementsProps) => {
   });
   const [elements, setElements] = useState<Element[]>([]);
 
-  const getElements = () => {
-    getAllElements()
+  const getElements = useCallback(() => {
+    getAllElements(templateId)
       .then((data) => {
         setElements(data);
       })
       .catch(notifyError("Could not load the elements"));
-  };
+  }, [templateId]);
 
   useEffect(() => {
     getElements();
-  }, [refreshKey]);
+  }, [getElements, refreshKey]);
 
   const handleCancelAddElement = () => {
     setIsModalOpenAddElement(false);
@@ -44,7 +46,7 @@ const Elements = ({ refreshKey = 0 }: ElementsProps) => {
   };
 
   const onSubmitAddElement = (values: Omit<Element, "key">) => {
-    addElement({
+    addElement(templateId, {
       key: new Date().toISOString() + "1",
       value: values.value,
       title: values.title,
@@ -57,7 +59,7 @@ const Elements = ({ refreshKey = 0 }: ElementsProps) => {
   };
 
   const onSubmitEditElement = (values: Element) => {
-    updateElement({
+    updateElement(templateId, {
       value: values.value,
       key: values.key,
       title: values.title,
@@ -81,7 +83,7 @@ const Elements = ({ refreshKey = 0 }: ElementsProps) => {
   };
 
   const onDeleteElement = (item: Element) => {
-    deleteElement({
+    deleteElement(templateId, {
       key: item.key,
     })
       .then(() => {

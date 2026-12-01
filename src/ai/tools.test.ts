@@ -28,6 +28,7 @@ const elements = [{ key: "el1", title: "Heading", value: "<h1>{{title}}</h1>" }]
 
 function setup(overrides: Partial<EditorToolsOptions> = {}) {
   const options = {
+    templateId: "t1",
     confirm: vi.fn(() => Promise.resolve(true)),
     onChange: vi.fn(),
     onToolEvent: vi.fn(),
@@ -116,7 +117,7 @@ describe("editor tools", () => {
       find: "{{footer}}",
       replace: "{{footer}}\n{{items2}}",
     });
-    expect(api.updateTreeNode).toHaveBeenCalledWith({
+    expect(api.updateTreeNode).toHaveBeenCalledWith("t1", {
       key: "root",
       title: "root",
       value: "<table>{{content}}{{footer}}\n{{items2}}</table>",
@@ -174,7 +175,7 @@ describe("editor tools", () => {
     });
 
     expect(result).toMatchObject({ ok: true });
-    expect(api.addTreeNode).toHaveBeenCalledWith({
+    expect(api.addTreeNode).toHaveBeenCalledWith("t1", {
       parentKey: "root",
       item: expect.objectContaining({ title: "{{footer}}", value: "<p>New</p>" }),
     });
@@ -190,7 +191,7 @@ describe("editor tools", () => {
       title: "{{footer}}",
       fills: { "{{title}}": "Welcome" },
     });
-    expect(api.addTreeNode).toHaveBeenCalledWith({
+    expect(api.addTreeNode).toHaveBeenCalledWith("t1", {
       parentKey: "root",
       item: expect.objectContaining({
         value: "<h1>{{title}}</h1>",
@@ -202,7 +203,7 @@ describe("editor tools", () => {
   it("update_node keeps fields that were not passed", async () => {
     const { call } = setup();
     await call("update_node", { key: "child", value: "<p>Changed</p>" });
-    expect(api.updateTreeNode).toHaveBeenCalledWith({
+    expect(api.updateTreeNode).toHaveBeenCalledWith("t1", {
       key: "child",
       title: "{{content}}",
       value: "<p>Changed</p>",
@@ -220,7 +221,7 @@ describe("editor tools", () => {
   it("delete_node deletes after confirmation", async () => {
     const { call } = setup();
     await call("delete_node", { key: "child" });
-    expect(api.deleteTreeNode).toHaveBeenCalledWith({ key: "child" });
+    expect(api.deleteTreeNode).toHaveBeenCalledWith("t1", { key: "child" });
   });
 
   it("returns backend errors to the model instead of throwing", async () => {
@@ -253,6 +254,28 @@ describe("editor tools", () => {
       ok: true,
       url: "http://localhost:9000/template.html",
     });
+    expect(api.generate).toHaveBeenCalledWith("t1");
+  });
+
+  it("reads and changes only the template it was created for", async () => {
+    const { call } = setup();
+    await call("list_elements", {});
+    await call("create_element", { title: "Footer", value: "<p>bye</p>" });
+    await call("update_element", { key: "el1", title: "Big heading" });
+    await call("delete_element", { key: "el1" });
+
+    expect(api.getTree).not.toHaveBeenCalled();
+    expect(api.getAllElements).toHaveBeenCalledWith("t1");
+    expect(api.addElement).toHaveBeenCalledWith(
+      "t1",
+      expect.objectContaining({ title: "Footer", value: "<p>bye</p>" }),
+    );
+    expect(api.updateElement).toHaveBeenCalledWith("t1", {
+      key: "el1",
+      title: "Big heading",
+      value: "<h1>{{title}}</h1>",
+    });
+    expect(api.deleteElement).toHaveBeenCalledWith("t1", { key: "el1" });
   });
 });
 
@@ -308,7 +331,7 @@ describe("compose_blocks", () => {
     },
   });
 
-  const savedRoot = () => vi.mocked(api.saveTree).mock.calls[0][0].treeData[0];
+  const savedRoot = () => vi.mocked(api.saveTree).mock.calls[0][1].treeData[0];
 
   beforeEach(() => {
     vi.mocked(api.getTree).mockResolvedValue([issueRoot()]);
