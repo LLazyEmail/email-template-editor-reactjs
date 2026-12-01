@@ -4,6 +4,7 @@ import { notifyError } from "./notifyError";
 
 describe("notifyError", () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     vi.spyOn(notification, "error").mockImplementation(() => {});
   });
 
