@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { notification } from "antd";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendEmail } from "@/api/main";
 import SendEmailModal from "./SendEmailModal";
@@ -50,6 +51,15 @@ describe("SendEmailModal", () => {
     expect(notification.success).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Logged in Sent emails" }),
     );
+  });
+
+  it("keeps the prefilled subject under StrictMode (as in next dev)", () => {
+    render(
+      <SendEmailModal open templateId="t1" defaultSubject="Weekly digest" onClose={vi.fn()} />,
+      { wrapper: StrictMode },
+    );
+
+    expect(screen.getByLabelText("Subject")).toHaveValue("Weekly digest");
   });
 
   it("links the success message to the sent emails", async () => {

@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { notification } from "antd";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTemplate, deleteTemplate, listTemplates, renameTemplate } from "@/api/main";
 import TemplatesPage from "./TemplatesPage";
@@ -110,8 +111,10 @@ describe("TemplatesPage", () => {
 
   it("renames a template and reloads the list", async () => {
     const user = userEvent.setup();
-    render(<TemplatesPage />);
+    // StrictMode, as in next dev: the prefilled name must survive the double mount.
+    render(<TemplatesPage />, { wrapper: StrictMode });
     await screen.findByText("Weekly digest");
+    const loads = vi.mocked(listTemplates).mock.calls.length;
 
     await user.click(screen.getByRole("button", { name: "Rename Weekly digest" }));
     const dialog = await screen.findByRole("dialog", { name: "Rename template" });
@@ -124,7 +127,7 @@ describe("TemplatesPage", () => {
     await waitFor(() =>
       expect(renameTemplate).toHaveBeenCalledWith("t1", { name: "Monthly digest" }),
     );
-    await waitFor(() => expect(listTemplates).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(listTemplates).toHaveBeenCalledTimes(loads + 1));
   });
 
   it("deletes a template after confirmation", async () => {

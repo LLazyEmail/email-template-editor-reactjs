@@ -78,7 +78,6 @@ const SendEmailModal = ({ open, templateId, defaultSubject, onClose }: SendEmail
           layout="vertical"
           name="send-email"
           initialValues={{ to: [], subject: defaultSubject }}
-          clearOnDestroy
           onFinish={onFinish}
         >
           {dom}
@@ -94,7 +93,7 @@ const SendEmailModal = ({ open, templateId, defaultSubject, onClose }: SendEmail
         <Select
           mode="tags"
           open={false}
-          suffixIcon={null}
+          suffix={null}
           tokenSeparators={[",", ";", " "]}
           placeholder="name@example.com"
         />

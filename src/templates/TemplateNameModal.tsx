@@ -49,7 +49,6 @@ const TemplateNameModal = ({
           layout="vertical"
           name="template-name"
           initialValues={{ name: initialName }}
-          clearOnDestroy
           onFinish={onFinish}
         >
           {dom}
