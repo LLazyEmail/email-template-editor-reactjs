@@ -38,16 +38,6 @@
   border-inline-end: 0;
 }
 
-.app-nav-soon {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.app-nav-tag {
-  margin-inline-end: 0;
-}
-
 .app-body {
   min-width: 0;
 }

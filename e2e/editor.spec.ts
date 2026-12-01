@@ -51,14 +51,18 @@ test("the assistant is always on screen and manual editing is collapsed", async 
   await expect(page.getByText("root", { exact: true })).toBeVisible();
 });
 
-test("the sidebar links the editor and marks templates as coming soon", async ({ page }) => {
+test("the sidebar links the templates and the sent emails, with Templates current", async ({
+  page,
+}) => {
   await page.goto(EDITOR_PATH);
 
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.getByRole("link", { name: "Editor" })).toBeVisible();
-  const templates = nav.getByRole("menuitem", { name: /Templates/ });
-  await expect(templates).toHaveAttribute("aria-disabled", "true");
-  await expect(templates).toContainText("Coming soon");
+  await expect(nav.getByRole("link", { name: "Templates" })).toHaveAttribute("href", "/templates");
+  await expect(nav.getByRole("link", { name: "Sent emails" })).toHaveAttribute("href", "/sent");
+  // The editor belongs to the templates section.
+  await expect(nav.getByRole("menuitem", { name: /Templates/ })).toHaveClass(
+    /ant-menu-item-selected/,
+  );
 });
 
 test("a theme picked in the header is kept after a reload", async ({ page }) => {

@@ -1,0 +1,152 @@
+"use client";
+
+import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { Button, Empty, Flex, Popconfirm, Space, Table, Typography } from "antd";
+import type { TableProps } from "antd";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import React, { useCallback, useEffect, useState } from "react";
+import { createTemplate, deleteTemplate, listTemplates, renameTemplate } from "../api/main";
+import type { TemplateSummary } from "../api/main.types";
+import { notifyError } from "../editor/Main/notifyError";
+import TemplateNameModal from "./TemplateNameModal";
+
+export const templatePath = (id: string) => `/templates/${encodeURIComponent(id)}`;
+
+const formatDate = (iso: string) => new Date(iso).toLocaleString();
+
+/** The list of templates: open one in the editor, create, rename or delete. */
+const TemplatesPage = () => {
+  const router = useRouter();
+  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [renaming, setRenaming] = useState<TemplateSummary | null>(null);
+
+  const load = useCallback(
+    () =>
+      listTemplates()
+        .then(setTemplates)
+        .catch(notifyError("Could not load the templates"))
+        .finally(() => setLoading(false)),
+    [],
+  );
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const onCreate = (name: string) =>
+    createTemplate({ name })
+      .then((created) => {
+        setCreating(false);
+        router.push(templatePath(created.id));
+      })
+      .catch(notifyError("Could not create the template"));
+
+  const onRename = (name: string) =>
+    renameTemplate(renaming!.id, { name })
+      .then(() => {
+        setRenaming(null);
+        return load();
+      })
+      .catch(notifyError("Could not rename the template"));
+
+  const onDelete = (template: TemplateSummary) =>
+    deleteTemplate(template.id).then(load).catch(notifyError("Could not delete the template"));
+
+  const columns: TableProps<TemplateSummary>["columns"] = [
+    {
+      title: "Name",
+      dataIndex: "name",
+      render: (name: string, template) => <Link href={templatePath(template.id)}>{name}</Link>,
+    },
+    {
+      title: "Last changed",
+      dataIndex: "updatedAt",
+      render: formatDate,
+    },
+    {
+      title: "Actions",
+      key: "actions",
+      render: (_, template) => (
+        <Space>
+          <Button
+            type="link"
+            icon={<EditOutlined />}
+            aria-label={`Rename ${template.name}`}
+            onClick={() => setRenaming(template)}
+          >
+            Rename
+          </Button>
+          <Popconfirm
+            title={`Delete "${template.name}"?`}
+            description="Its tree and elements are deleted. Sent emails stay in the log."
+            okText="Delete"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => onDelete(template)}
+          >
+            <Button
+              type="link"
+              danger
+              icon={<DeleteOutlined />}
+              aria-label={`Delete ${template.name}`}
+            >
+              Delete
+            </Button>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <main className="page">
+      <Flex className="page-header" justify="space-between" align="center">
+        <Typography.Title level={3} className="page-title">
+          Templates
+        </Typography.Title>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
+          New template
+        </Button>
+      </Flex>
+
+      <Table
+        rowKey="id"
+        columns={columns}
+        dataSource={templates}
+        loading={loading}
+        pagination={false}
+        locale={{
+          emptyText: loading ? (
+            " "
+          ) : (
+            <Empty description="No templates yet">
+              <Button type="primary" onClick={() => setCreating(true)}>
+                Create a template
+              </Button>
+            </Empty>
+          ),
+        }}
+      />
+
+      <TemplateNameModal
+        open={creating}
+        title="New template"
+        okText="Create"
+        onSubmit={onCreate}
+        onCancel={() => setCreating(false)}
+      />
+      <TemplateNameModal
+        open={renaming !== null}
+        title="Rename template"
+        okText="Save"
+        initialName={renaming?.name}
+        onSubmit={onRename}
+        onCancel={() => setRenaming(null)}
+      />
+    </main>
+  );
+};
+
+export default TemplatesPage;

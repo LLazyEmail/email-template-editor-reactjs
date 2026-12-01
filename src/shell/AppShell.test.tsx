@@ -1,13 +1,16 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test } from "vitest";
-import AppShell from "./AppShell";
+import { usePathname } from "next/navigation";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import AppShell, { navKey } from "./AppShell";
 import {
   parseColorSchemeHint,
   parseThemePreference,
   resolveThemeMode,
   themeCookie,
 } from "./themeMode";
+
+vi.mock("next/navigation", () => ({ usePathname: vi.fn(() => "/templates") }));
 
 /** Stands in for the OS: `setDark` flips prefers-color-scheme and notifies listeners. */
 const mockSystemScheme = (initiallyDark: boolean) => {
@@ -57,21 +60,41 @@ const renderShell = (preference: "system" | "light" | "dark", systemMode: "light
 
 const colorScheme = () => document.documentElement.style.colorScheme;
 
-test("shows the editor link and a disabled templates entry marked as coming soon", () => {
-  render(
-    <AppShell initialPreference="system" initialSystemMode="light">
-      page
-    </AppShell>,
-  );
+test("links the templates list and the sent emails", () => {
+  renderShell("system", "light");
 
   const nav = screen.getByRole("navigation", { name: "Main navigation" });
-  expect(nav).toHaveTextContent("Editor");
-  expect(screen.getByRole("link", { name: "Editor" })).toHaveAttribute("href", "/");
-
-  const templates = screen.getByRole("menuitem", { name: /Templates/ });
-  expect(templates).toHaveAttribute("aria-disabled", "true");
-  expect(templates).toHaveTextContent("Coming soon");
+  expect(within(nav).getByRole("link", { name: "Templates" })).toHaveAttribute(
+    "href",
+    "/templates",
+  );
+  expect(within(nav).getByRole("link", { name: "Sent emails" })).toHaveAttribute("href", "/sent");
   expect(screen.getByText("page")).toBeInTheDocument();
+});
+
+test("highlights the section of the current page", () => {
+  vi.mocked(usePathname).mockReturnValue("/templates/t1");
+  const { unmount } = renderShell("system", "light");
+  expect(screen.getByRole("menuitem", { name: /Templates/ })).toHaveClass("ant-menu-item-selected");
+  expect(screen.getByRole("menuitem", { name: /Sent emails/ })).not.toHaveClass(
+    "ant-menu-item-selected",
+  );
+  unmount();
+
+  vi.mocked(usePathname).mockReturnValue("/sent");
+  renderShell("system", "light");
+  expect(screen.getByRole("menuitem", { name: /Sent emails/ })).toHaveClass(
+    "ant-menu-item-selected",
+  );
+});
+
+test("navKey maps a path to its menu item", () => {
+  expect(navKey("/templates")).toBe("templates");
+  expect(navKey("/templates/abc")).toBe("templates");
+  expect(navKey("/sent")).toBe("sent");
+  expect(navKey("/sentinel")).toBeUndefined();
+  expect(navKey("/")).toBeUndefined();
+  expect(navKey(null)).toBeUndefined();
 });
 
 test("a saved choice wins over the OS", () => {

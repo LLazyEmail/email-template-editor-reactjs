@@ -1,9 +1,10 @@
 "use client";
 
-import { EditOutlined, TableOutlined } from "@ant-design/icons";
-import { ConfigProvider, Layout, Menu, Tag, Tooltip, theme } from "antd";
+import { SendOutlined, TableOutlined } from "@ant-design/icons";
+import { ConfigProvider, Layout, Menu, theme } from "antd";
 import type { MenuProps, ThemeConfig } from "antd";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import ThemeToggle from "./ThemeToggle";
 import { type ThemeMode, type ThemePreference, resolveThemeMode, themeCookie } from "./themeMode";
@@ -25,29 +26,34 @@ const themeConfig = (mode: ThemeMode): ThemeConfig => ({
 
 const menuItems: MenuProps["items"] = [
   {
-    key: "editor",
-    icon: <EditOutlined />,
-    label: <Link href="/">Editor</Link>,
-  },
-  {
     key: "templates",
     icon: <TableOutlined />,
-    disabled: true,
-    label: (
-      <Tooltip title="A table of saved templates is coming in a future release" placement="right">
-        <span className="app-nav-soon">
-          Templates <Tag className="app-nav-tag">Coming soon</Tag>
-        </span>
-      </Tooltip>
-    ),
+    label: <Link href="/templates">Templates</Link>,
+  },
+  {
+    key: "sent",
+    icon: <SendOutlined />,
+    label: <Link href="/sent">Sent emails</Link>,
   },
 ];
+
+const isUnder = (pathname: string, section: string) =>
+  pathname === section || pathname.startsWith(`${section}/`);
+
+/** The menu item of the section the page belongs to: the editor (/templates/[id]) is under Templates. */
+export function navKey(pathname: string | null): string | undefined {
+  if (!pathname) return undefined;
+  if (isUnder(pathname, "/templates")) return "templates";
+  if (isUnder(pathname, "/sent")) return "sent";
+  return undefined;
+}
 
 /** App frame: sidebar navigation, a header with the theme menu, and the theme for everything inside. */
 const AppShell = ({ initialPreference, initialSystemMode, children }: AppShellProps) => {
   const [preference, setPreference] = useState<ThemePreference>(initialPreference);
   const [systemMode, setSystemMode] = useState<ThemeMode>(initialSystemMode);
   const mode = resolveThemeMode(preference, systemMode);
+  const selectedKey = navKey(usePathname());
 
   // Browsers without the client hint render "system" as light first; this corrects it after
   // hydration and follows later OS changes.
@@ -79,7 +85,7 @@ const AppShell = ({ initialPreference, initialSystemMode, children }: AppShellPr
         <Layout.Sider className="app-sider" theme="light" width={240} breakpoint="lg" collapsible>
           {/* Collapses to icons below the lg breakpoint; the trigger at the bottom toggles it. */}
           <nav className="app-nav" aria-label="Main navigation">
-            <Menu mode="inline" selectedKeys={["editor"]} items={menuItems} />
+            <Menu mode="inline" selectedKeys={selectedKey ? [selectedKey] : []} items={menuItems} />
           </nav>
         </Layout.Sider>
         <Layout className="app-body">
