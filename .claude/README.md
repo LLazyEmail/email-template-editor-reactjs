@@ -16,10 +16,11 @@ Loaded when a task matches the skill's `description`.
 
 ## Subagents (`agents/`)
 
-| Agent      | Use for                                                                       |
-| ---------- | ----------------------------------------------------------------------------- |
-| `coder`    | Logic and behavior: state, API client, AI assistant, CSP, types, tests        |
-| `designer` | Visual work: layout, spacing, Ant Design theming, accessibility, preview look |
+| Agent      | Use for                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| `coder`    | Logic and behavior: state, API client, AI assistant, CSP, types, tests                     |
+| `designer` | Visual work: layout, spacing, Ant Design theming, accessibility, preview look              |
+| `reviewer` | Review a PR (yours or another author's) and publish one GitHub review with inline comments |
 
 ## Settings and hooks
 
