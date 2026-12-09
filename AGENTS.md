@@ -64,7 +64,7 @@ e2e/                          # Playwright specs (backend and AI providers are m
 public/                       # favicon.ico, robots.txt
 
 .claude/skills/               # Claude skills: best practices, testing, deployment, editor conventions, run-app
-.claude/agents/               # Claude subagents: coder (logic, tests), designer (visual work)
+.claude/agents/               # Claude subagents: coder (logic, tests), designer (visual work), reviewer (PR review + comments)
 .claude/settings.json         # Shared Claude Code settings: allowed commands, format+lint hook
 .claude/hooks/                # Hook scripts (format-and-lint.sh)
 .mcp.json                     # MCP servers: Next DevTools (dev-server errors/routes), Playwright (browser)
