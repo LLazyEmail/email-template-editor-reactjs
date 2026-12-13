@@ -13,6 +13,7 @@ const geminiResponse = (parts: unknown[]) => ({
 test("assistant adds a node with the user's own Gemini key", async ({ page }) => {
   const backendRequests: Request[] = [];
   const geminiKeys: (string | null)[] = [];
+  const geminiBodies: string[] = [];
   let addedNode: unknown = null;
   // The whole flow (lazy chat chunk, provider and backend calls) must work under the CSP.
   const cspViolations: string[] = [];
@@ -37,6 +38,7 @@ test("assistant adds a node with the user's own Gemini key", async ({ page }) =>
   // First call: the model asks to add a node. Second call: it confirms in text.
   await page.route("https://generativelanguage.googleapis.com/**", (route) => {
     geminiKeys.push(route.request().headers()["x-goog-api-key"] ?? null);
+    geminiBodies.push(route.request().postData() ?? "");
     const body =
       geminiKeys.length === 1
         ? geminiResponse([
@@ -45,6 +47,8 @@ test("assistant adds a node with the user's own Gemini key", async ({ page }) =>
                 name: "add_html_node",
                 args: { parentKey: "1", title: "{{content}}", value: "<p>Welcome</p>" },
               },
+              // Gemini 3 signs its function calls; the next request must send the signature back.
+              thoughtSignature: "sig-add-node",
             },
           ])
         : geminiResponse([{ text: "Added a Welcome paragraph." }]);
@@ -69,6 +73,7 @@ test("assistant adds a node with the user's own Gemini key", async ({ page }) =>
     item: { title: "{{content}}", value: "<p>Welcome</p>" },
   });
   expect(geminiKeys).toEqual([API_KEY, API_KEY]);
+  expect(geminiBodies[1]).toContain('"thoughtSignature":"sig-add-node"');
   expect(cspViolations).toEqual([]);
   // The key goes to the provider only, never to the editor's backend.
   for (const request of backendRequests) {
