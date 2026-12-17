@@ -118,6 +118,7 @@ The best-practices skill includes a pre-submit checklist in `references/checklis
 | ---------- | ---------------------------- | ----------------------------------------------------------------------- |
 | `coder`    | `.claude/agents/coder.md`    | Logic and behavior: state, API client, AI assistant, CSP, types, tests  |
 | `designer` | `.claude/agents/designer.md` | Visual work: layout, spacing, antd theming, accessibility, preview look |
+| `reviewer` | `.claude/agents/reviewer.md` | Review a PR and publish one GitHub review with inline comments          |
 
 ## When in doubt
 

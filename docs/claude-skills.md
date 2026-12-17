@@ -16,6 +16,7 @@ Project-specific instructions for Claude Code (and other agents that read `.clau
 | `.mcp.json`                                           | MCP      | `next-devtools` (running dev server) and `playwright` (browser)                                       |
 | `.claude/agents/coder.md`                             | Subagent | Logic, data flow, tests                                                                               |
 | `.claude/agents/designer.md`                          | Subagent | Visual and layout work                                                                                |
+| `.claude/agents/reviewer.md`                          | Subagent | PR review; publishes one GitHub review with inline comments                                           |
 
 ## How skills are used
 

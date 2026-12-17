@@ -64,7 +64,7 @@ e2e/                          # Playwright specs (backend and AI providers are m
 public/                       # favicon.ico, robots.txt
 
 .claude/skills/               # Claude skills: best practices, testing, deployment, editor conventions, run-app
-.claude/agents/               # Claude subagents: coder (logic, tests), designer (visual work)
+.claude/agents/               # Claude subagents: coder (logic, tests), designer (visual work), reviewer (PR review + comments)
 .claude/settings.json         # Shared Claude Code settings: allowed commands, format+lint hook
 .claude/hooks/                # Hook scripts (format-and-lint.sh)
 .mcp.json                     # MCP servers: Next DevTools (dev-server errors/routes), Playwright (browser)
@@ -231,3 +231,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
