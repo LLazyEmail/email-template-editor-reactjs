@@ -17,7 +17,7 @@ export default defineConfig({
       exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.types.ts", "src/setupTests.ts"],
       reporter: ["text-summary", "html"],
       // A ratchet: set just below the current numbers. Raise them when coverage goes up; never lower them.
-      thresholds: { lines: 91, statements: 89, functions: 87, branches: 78 },
+      thresholds: { lines: 92, statements: 90, functions: 90, branches: 79 },
     },
   },
   resolve: {
