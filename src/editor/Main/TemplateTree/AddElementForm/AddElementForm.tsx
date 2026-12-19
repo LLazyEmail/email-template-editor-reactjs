@@ -4,6 +4,7 @@ import { AddElementFormProps } from "./AddElementForm.types";
 import { getAllElements } from "../../../../api/main";
 import { Element } from "../../../../api/main.types";
 import { extractPlaceholders } from "../nodeBuilders";
+import { notifyError } from "../../notifyError";
 
 const { TextArea } = Input;
 
@@ -39,9 +40,11 @@ const AddElementForm = ({ templateId, onCancel, onSubmit, data }: AddElementForm
   // };
 
   useEffect(() => {
-    getAllElements(templateId).then((data) => {
-      setElements(data);
-    });
+    getAllElements(templateId)
+      .then((data) => {
+        setElements(data);
+      })
+      .catch(notifyError("Could not load the elements"));
   }, [templateId]);
 
   const elementIdOptions = elements.map((element) => ({
