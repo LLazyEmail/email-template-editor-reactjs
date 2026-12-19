@@ -1,3 +1,4 @@
+import { notification } from "antd";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +15,8 @@ const header = { key: "e1", title: "Header", value: "<h1>{{title}}</h1><p>{{body
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Rendering real notifications leaves antd timers running after jsdom is torn down.
+  vi.spyOn(notification, "error").mockImplementation(() => {});
   vi.mocked(getAllElements).mockResolvedValue([header]);
 });
 
@@ -107,5 +110,21 @@ describe("TemplateTree AddElementForm", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(onCancel).toHaveBeenCalled();
+  });
+});
+
+describe("TemplateTree AddElementForm load errors", () => {
+  it("notifies the user when the library elements could not be loaded", async () => {
+    vi.mocked(getAllElements).mockRejectedValue(new Error("Network Error"));
+    render(<AddElementForm templateId="t1" data={parent} onSubmit={vi.fn()} onCancel={vi.fn()} />);
+
+    await waitFor(() =>
+      expect(notification.error).toHaveBeenCalledWith({
+        title: "Could not load the elements",
+        description: "Network Error",
+      }),
+    );
+    // The form stays usable so the user can still cancel or add raw HTML.
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
   });
 });
