@@ -46,3 +46,11 @@
   flex: auto;
   min-width: 0;
 }
+
+/* TanStack Query devtools button (dev only), just above Next's dev indicator. */
+.query-devtools-button {
+  position: fixed;
+  right: 20px;
+  bottom: 72px;
+  z-index: 1000;
+}

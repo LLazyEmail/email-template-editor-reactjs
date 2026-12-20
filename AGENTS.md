@@ -106,7 +106,7 @@ tsconfig.json                 # Paths: @/* → ./src/*
 - Components load and change data **only through the React Query hooks in `src/queries/`**, never by importing `src/api/main` (ESLint enforces it in `src/editor`, `src/templates`, `src/sent`, `src/shell`; tests may import it to mock it). No `useEffect` + `useState` copies of server data.
 - Hooks wrap the functions of `src/api/main.ts`; axios stays in `src/api/`. `src/queries/` may use React but not antd or editor UI.
 - Keys come from `src/queries/keys.ts`. Each mutation invalidates what it changed: tree or elements → `tree(id)` / `elements(id)` + the templates list (its `updatedAt`); template create/rename/delete → the templates list; send → the sent-emails log.
-- The `QueryClient` is created in `src/shell/QueryProvider.tsx` (inside `AppShell`): one retry for network errors and 5xx, none for 4xx, no refetch on window focus.
+- The `QueryClient` is created in `src/shell/QueryProvider.tsx` (inside `AppShell`): one retry for network errors and 5xx, none for 4xx, no refetch on window focus. In `npm run dev` it also renders the TanStack Query Devtools (the button above Next's dev indicator, bottom-right).
 - The AI tools (`src/ai/tools.ts`) call `src/api/main.ts` directly; `Main.tsx` invalidates what they report in `onAssistantChange`.
 
 ### Styling
