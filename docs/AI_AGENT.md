@@ -9,6 +9,8 @@ User browser
     ↓
 Next.js (App Router)  ←  this repo
     ↓
+React Query hooks (src/queries): cache, invalidation after changes
+    ↓
 Axios client (src/api/main.ts)
     ↓
 Backend API (port 9000 by default)  ←  separate service
@@ -27,14 +29,17 @@ Every template has its own tree and its own element library. Node and element ke
 
 All tree, element, generate and send calls take the template id first; their URLs start with `/templates/:templateId` (`T` below). `Main` passes `templateId` down to `TemplateTree`, `Elements`, `ChatPanel` and, through it, `createEditorTools({ templateId, … })`.
 
-1. **Templates:** `TemplatesPage` → `listTemplates` / `createTemplate` / `renameTemplate` / `deleteTemplate` (`GET` / `POST /templates`, `PATCH` / `DELETE /templates/:templateId`). `Main` reads the name with `getTemplate(templateId)`.
-2. **Load tree:** `Main` calls `getTree(templateId)` → `GET T/tree`.
-3. **Add root:** User submits `AddRootElementForm` → `saveTree(templateId, { treeData })` → `PUT T/tree`.
-4. **Edit tree nodes:** Context menu in `TemplateTree` → `updateTreeNode` / `addTreeNode` / `deleteTreeNode` (`PATCH` / `POST` / `DELETE` under `T/tree/nodes`).
-5. **Manage elements:** `Elements` list → `getAllElements` / `addElement` / `updateElement` / `deleteElement` (REST under `T/elements`).
-6. **Generate:** Button calls `generate(templateId)` → `POST T/generate` → `{ url }`; `generate()` resolves to the link that can be opened.
-7. **Send:** "Send email" opens `SendEmailModal` → `sendEmail(templateId, { to, subject })` → `POST T/send`. Delivery is not configured yet: the backend renders the tree and only records it in the log (`status: "logged"`).
-8. **Sent emails:** `SentEmailsPage` → `listSentEmails()` (`GET /sent-emails`, no HTML) and `getSentEmail(id)` (`GET /sent-emails/:id`, with the HTML snapshot) when a row is opened. The template filter works on the client.
+Components never call `src/api/main.ts` themselves: they use the hooks in `src/queries/` (named in brackets below), which call it and cache the answers by key (`src/queries/keys.ts`). Components that show the same data share one request: `Main` (preview) and `TemplateTree` both read `useTree(templateId)`; the Elements panel and the tree's element picker both read `useElements(templateId)`. After a successful change, the mutation invalidates the keys it touched, and every component showing that data reloads. There are no `refresh` callbacks between components.
+
+1. **Templates:** `TemplatesPage` → `listTemplates` / `createTemplate` / `renameTemplate` / `deleteTemplate` (`GET` / `POST /templates`, `PATCH` / `DELETE /templates/:templateId`) [`useTemplates`, `useCreateTemplate`, `useRenameTemplate`, `useDeleteTemplate`]. `Main` reads the name with `getTemplate(templateId)` [`useTemplate`].
+2. **Load tree:** `Main` and `TemplateTree` → `getTree(templateId)` → `GET T/tree` [`useTree`].
+3. **Add root:** User submits `AddRootElementForm` → `saveTree(templateId, { treeData })` → `PUT T/tree` [`useSaveTree`].
+4. **Edit tree nodes:** Context menu in `TemplateTree` → `updateTreeNode` / `addTreeNode` / `deleteTreeNode` (`PATCH` / `POST` / `DELETE` under `T/tree/nodes`) [`useUpdateTreeNode`, `useAddTreeNode`, `useDeleteTreeNode`].
+5. **Manage elements:** `Elements` list → `getAllElements` / `addElement` / `updateElement` / `deleteElement` (REST under `T/elements`) [`useElements`, `useAddElement`, `useUpdateElement`, `useDeleteElement`].
+6. **Generate:** Button calls `generate(templateId)` → `POST T/generate` → `{ url }`; `generate()` resolves to the link that can be opened [`useGenerate`].
+7. **Send:** "Send email" opens `SendEmailModal` → `sendEmail(templateId, { to, subject })` → `POST T/send` [`useSendEmail`, which marks the sent-emails log stale]. Delivery is not configured yet: the backend renders the tree and only records it in the log (`status: "logged"`).
+8. **Sent emails:** `SentEmailsPage` → `listSentEmails()` (`GET /sent-emails`, no HTML) and `getSentEmail(id)` (`GET /sent-emails/:id`, with the HTML snapshot) when a row is opened [`useSentEmails`, `useSentEmail`; a sent email never changes, so it is cached for good]. The template filter works on the client.
+9. **AI assistant:** its tools (`src/ai/tools.ts`) call `src/api/main.ts` directly and report `"tree"` or `"elements"`; `onAssistantChange` in `Main` invalidates that key, so the preview, tree and elements update without a reload.
 
 The backend's request and response shapes are described in its [`openapi.json`](https://github.com/LLazyEmail/email-template-editor-nodejs/blob/main/openapi.json) (served at `GET /openapi.json`). It is generated from the backend's validation schemas, so trust it over this document. The frontend keeps a copy in `src/api/openapi.json` and generates `src/api/openapi.types.ts` from it, both with `npm run api:sync`; `src/api/main.types.ts` only names those generated types.
 
@@ -60,11 +65,13 @@ The backend's request and response shapes are described in its [`openapi.json`](
 | `src/editor/Main/Preview/renderTemplate.ts`                 | Client-side renderer of the tree into email HTML                                              |
 | `src/editor/Main/Chat/`                                     | AI assistant panel and settings (see below)                                                   |
 | `src/api/main.ts`                                           | All HTTP calls                                                                                |
+| `src/queries/`                                              | React Query hooks over `src/api/main.ts`; `keys.ts`, `invalidate.ts`, `queryClient.ts`        |
+| `src/shell/QueryProvider.tsx`                               | Creates the `QueryClient` (inside `AppShell`)                                                 |
 | `src/api/main.types.ts`                                     | Request/response types: aliases over the generated `openapi.types.ts`                         |
 | `src/api/openapi.json`, `src/api/openapi.types.ts`          | Copy of the backend contract and the types generated from it (do not edit the `.ts` by hand)  |
 | `src/api/apiUrl.ts`                                         | Backend URL resolution, shared with the CSP                                                   |
 | `src/api/errors.ts`                                         | `errorMessage()`: the backend's message or the plain one; `isNotFound()`: a 404 response      |
-| `src/editor/Main/notifyError.ts`                            | `.catch` handler that shows a failed backend call as an antd notification                     |
+| `src/editor/Main/notifyError.ts`                            | `notifyError`: `.catch` handler for a failed call; `useErrorNotification`: same for a query   |
 | `src/security/contentSecurityPolicy.ts`                     | CSP builder: every external origin the page calls must be listed here                         |
 | `src/types/index.ts`                                        | `TemplateTree` type                                                                           |
 | `e2e/`                                                      | Playwright specs; backend and AI providers are mocked with `page.route`                       |
@@ -78,6 +85,7 @@ The backend's request and response shapes are described in its [`openapi.json`](
 - **Client components.** Any new interactive component under `src/editor/Main` needs `"use client"`.
 - **Tests.** Prefer Vitest. Mock the API module. Assert on user-visible text or behavior.
 - **No network in unit tests.** Always mock `src/api/main`.
+- **Data in components.** Only through the hooks in `src/queries/`; render such components in tests with `renderWithQueryClient` (`src/test/`).
 - **Environment.** Use `NEXT_PUBLIC_API_URL` for the backend base URL when it needs to differ from the default.
 - **Best practices.** Follow `.claude/skills/software-development-best-practices/SKILL.md` when writing or reviewing code.
 
@@ -94,6 +102,8 @@ vi.mock("@/api/main", () => ({
   saveTree: vi.fn(() => Promise.resolve({})),
 }));
 ```
+
+Components that use the hooks in `src/queries/` (all data-loading components) need a `QueryClient`: render them with `renderWithQueryClient(<Main templateId="t1" />)` from `@/test/renderWithQueryClient`. It returns the `queryClient` too, e.g. to check what a mutation invalidated.
 
 Components that call `useRouter()` (`TemplatesPage`, `SendEmailModal`, so also `Main`) need `vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))`. In e2e, mock the backend by full URL (`e2e/backend.ts`): a glob like `**/templates/t1` would also catch the page `/templates/t1`.
 

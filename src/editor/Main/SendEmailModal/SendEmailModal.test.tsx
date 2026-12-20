@@ -1,9 +1,11 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { notification } from "antd";
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendEmail } from "@/api/main";
+import { queryKeys } from "@/queries/keys";
+import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import SendEmailModal from "./SendEmailModal";
 
 const push = vi.fn();
@@ -28,7 +30,9 @@ beforeEach(() => {
 });
 
 const renderModal = (onClose = vi.fn()) => {
-  render(<SendEmailModal open templateId="t1" defaultSubject="Weekly digest" onClose={onClose} />);
+  renderWithQueryClient(
+    <SendEmailModal open templateId="t1" defaultSubject="Weekly digest" onClose={onClose} />,
+  );
   return { onClose, dialog: screen.getByRole("dialog", { name: "Send email" }) };
 };
 
@@ -54,7 +58,7 @@ describe("SendEmailModal", () => {
   });
 
   it("keeps the prefilled subject under StrictMode (as in next dev)", () => {
-    render(
+    renderWithQueryClient(
       <SendEmailModal open templateId="t1" defaultSubject="Weekly digest" onClose={vi.fn()} />,
       { wrapper: StrictMode },
     );
@@ -71,7 +75,7 @@ describe("SendEmailModal", () => {
     await waitFor(() => expect(notification.success).toHaveBeenCalled());
 
     const { actions } = vi.mocked(notification.success).mock.calls[0][0];
-    render(<>{actions}</>);
+    renderWithQueryClient(<>{actions}</>);
     await user.click(screen.getByRole("button", { name: "Open Sent emails" }));
     expect(push).toHaveBeenCalledWith("/sent");
   });
@@ -128,5 +132,21 @@ describe("SendEmailModal", () => {
       }),
     );
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("marks the sent-emails log as stale, so the Sent emails page shows the new entry", async () => {
+    const user = userEvent.setup();
+    const { queryClient } = renderWithQueryClient(
+      <SendEmailModal open templateId="t1" defaultSubject="Weekly digest" onClose={vi.fn()} />,
+    );
+    queryClient.setQueryData(queryKeys.sentEmails.all, []);
+    const dialog = screen.getByRole("dialog", { name: "Send email" });
+
+    await user.type(within(dialog).getByLabelText("To"), "ann@example.com,");
+    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+
+    await waitFor(() =>
+      expect(queryClient.getQueryState(queryKeys.sentEmails.all)?.isInvalidated).toBe(true),
+    );
   });
 });

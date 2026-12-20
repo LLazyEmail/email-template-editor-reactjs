@@ -1,11 +1,13 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { notification } from "antd";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addTreeNode, deleteTreeNode, getAllElements, updateTreeNode } from "@/api/main";
+import { addTreeNode, deleteTreeNode, getAllElements, getTree, updateTreeNode } from "@/api/main";
+import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import TemplateTree from "./TemplateTree";
 
 vi.mock("@/api/main", () => ({
+  getTree: vi.fn(),
   getAllElements: vi.fn(() => Promise.resolve([])),
   addTreeNode: vi.fn(() => Promise.resolve({})),
   updateTreeNode: vi.fn(() => Promise.resolve({})),
@@ -22,40 +24,42 @@ const treeData = [
 ];
 
 const openMenuOn = async (title: string, action: "Add" | "Edit" | "Delete") => {
-  fireEvent.contextMenu(screen.getByText(title));
+  fireEvent.contextMenu(await screen.findByText(title));
   fireEvent.click(await screen.findByText(action));
 };
+
+/** After a change the tree is loaded again: once on mount, once after the change. */
+const expectTreeReloaded = () => waitFor(() => expect(getTree).toHaveBeenCalledTimes(2));
 
 beforeEach(() => {
   vi.clearAllMocks();
   // Rendering real notifications leaves antd timers running after jsdom is torn down.
   vi.spyOn(notification, "error").mockImplementation(() => {});
   vi.mocked(notification.error).mockClear();
-  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.mocked(getTree).mockResolvedValue(treeData);
 });
 
 describe("TemplateTree", () => {
-  it("renders every node expanded", () => {
-    render(<TemplateTree templateId="t1" treeData={treeData} refresh={vi.fn()} />);
+  it("loads this template's tree and renders every node expanded", async () => {
+    renderWithQueryClient(<TemplateTree templateId="t1" />);
 
-    expect(screen.getByText("root")).toBeInTheDocument();
+    expect(await screen.findByText("root")).toBeInTheDocument();
     expect(screen.getByText("{{intro}}")).toBeInTheDocument();
+    expect(getTree).toHaveBeenCalledWith("t1");
   });
 
-  it("deletes a node from its context menu and refreshes", async () => {
-    const refresh = vi.fn();
-    render(<TemplateTree templateId="t1" treeData={treeData} refresh={refresh} />);
+  it("deletes a node from its context menu and reloads the tree", async () => {
+    renderWithQueryClient(<TemplateTree templateId="t1" />);
 
     await openMenuOn("{{intro}}", "Delete");
 
     expect(deleteTreeNode).toHaveBeenCalledWith("t1", { key: "2" });
-    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    await expectTreeReloaded();
   });
 
   it("edits a node's title and value", async () => {
     const user = userEvent.setup();
-    const refresh = vi.fn();
-    render(<TemplateTree templateId="t1" treeData={treeData} refresh={refresh} />);
+    renderWithQueryClient(<TemplateTree templateId="t1" />);
 
     await openMenuOn("{{intro}}", "Edit");
     const dialog = await screen.findByRole("dialog");
@@ -72,18 +76,17 @@ describe("TemplateTree", () => {
         value: "<p>Hi</p>",
       }),
     );
-    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    await expectTreeReloaded();
   });
 
   it("adds an HTML child node under the clicked node", async () => {
     const user = userEvent.setup();
-    const refresh = vi.fn();
-    render(<TemplateTree templateId="t1" treeData={treeData} refresh={refresh} />);
+    renderWithQueryClient(<TemplateTree templateId="t1" />);
 
     await openMenuOn("root", "Add");
     const dialog = await screen.findByRole("dialog");
     // The element picker lists this template's library.
-    expect(getAllElements).toHaveBeenCalledWith("t1");
+    await waitFor(() => expect(getAllElements).toHaveBeenCalledWith("t1"));
     await user.type(within(dialog).getByLabelText("Title"), "Footer");
     await user.click(within(dialog).getAllByRole("combobox")[0]);
     await user.click(await screen.findByTitle("HTML"));
@@ -96,13 +99,12 @@ describe("TemplateTree", () => {
         item: expect.objectContaining({ title: "Footer", value: "<p>Bye</p>", children: [] }),
       }),
     );
-    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    await expectTreeReloaded();
   });
 
-  it("shows an error and does not refresh when deleting fails", async () => {
+  it("shows an error and does not reload the tree when deleting fails", async () => {
     vi.mocked(deleteTreeNode).mockRejectedValueOnce(new Error("Network Error"));
-    const refresh = vi.fn();
-    render(<TemplateTree templateId="t1" treeData={treeData} refresh={refresh} />);
+    renderWithQueryClient(<TemplateTree templateId="t1" />);
 
     await openMenuOn("{{intro}}", "Delete");
 
@@ -112,6 +114,6 @@ describe("TemplateTree", () => {
         description: "Network Error",
       }),
     );
-    expect(refresh).not.toHaveBeenCalled();
+    expect(getTree).toHaveBeenCalledTimes(1);
   });
 });

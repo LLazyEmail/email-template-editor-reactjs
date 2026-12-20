@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { notification } from "antd";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getSentEmail, listSentEmails } from "@/api/main";
+import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import SentEmailsPage from "./SentEmailsPage";
 
 vi.mock("@/api/main", () => ({
@@ -38,7 +39,7 @@ beforeEach(() => {
 
 describe("SentEmailsPage", () => {
   it("lists the sent emails with recipients and status", async () => {
-    render(<SentEmailsPage />);
+    renderWithQueryClient(<SentEmailsPage />);
 
     const row = (await screen.findByText("This week's recipes")).closest("tr")!;
     expect(within(row).getByText("Weekly digest")).toBeInTheDocument();
@@ -52,14 +53,14 @@ describe("SentEmailsPage", () => {
 
   it("says when nothing was sent yet", async () => {
     vi.mocked(listSentEmails).mockResolvedValue([]);
-    render(<SentEmailsPage />);
+    renderWithQueryClient(<SentEmailsPage />);
 
     expect(await screen.findByText("No emails sent yet")).toBeInTheDocument();
   });
 
   it("opens an email in a drawer with its HTML in a sandboxed frame", async () => {
     const user = userEvent.setup();
-    render(<SentEmailsPage />);
+    renderWithQueryClient(<SentEmailsPage />);
 
     await user.click(await screen.findByRole("button", { name: "This week's recipes" }));
 
@@ -77,7 +78,7 @@ describe("SentEmailsPage", () => {
 
   it("opens an email by clicking its row", async () => {
     const user = userEvent.setup();
-    render(<SentEmailsPage />);
+    renderWithQueryClient(<SentEmailsPage />);
 
     await user.click(await screen.findByText("zoe@example.com"));
 
@@ -86,7 +87,7 @@ describe("SentEmailsPage", () => {
 
   it("filters the log by template", async () => {
     const user = userEvent.setup();
-    const { container } = render(<SentEmailsPage />);
+    const { container } = renderWithQueryClient(<SentEmailsPage />);
     await screen.findByText("Sale");
 
     await user.click(container.querySelector(".ant-table-filter-trigger")!);
@@ -99,7 +100,7 @@ describe("SentEmailsPage", () => {
 
   it("shows why the log could not be loaded", async () => {
     vi.mocked(listSentEmails).mockRejectedValue(new Error("Network Error"));
-    render(<SentEmailsPage />);
+    renderWithQueryClient(<SentEmailsPage />);
 
     await waitFor(() =>
       expect(notification.error).toHaveBeenCalledWith({
@@ -114,7 +115,7 @@ describe("SentEmailsPage", () => {
       response: { data: { error: { code: "NOT_FOUND", message: "Sent email s1 not found" } } },
     });
     const user = userEvent.setup();
-    render(<SentEmailsPage />);
+    renderWithQueryClient(<SentEmailsPage />);
 
     await user.click(await screen.findByRole("button", { name: "This week's recipes" }));
 
@@ -125,5 +126,38 @@ describe("SentEmailsPage", () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("asks again when an email that failed to open is clicked again", async () => {
+    vi.mocked(getSentEmail).mockRejectedValueOnce(new Error("Network Error"));
+    const user = userEvent.setup();
+    renderWithQueryClient(<SentEmailsPage />);
+    const subject = await screen.findByRole("button", { name: "This week's recipes" });
+
+    await user.click(subject);
+    await waitFor(() => expect(notification.error).toHaveBeenCalledTimes(1));
+    await user.click(subject);
+
+    const drawer = await screen.findByRole("dialog");
+    expect(await within(drawer).findByTitle("Sent email")).toHaveAttribute(
+      "srcdoc",
+      "<h1>Recipes</h1>",
+    );
+    expect(getSentEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not load an email again when it is reopened", async () => {
+    const user = userEvent.setup();
+    renderWithQueryClient(<SentEmailsPage />);
+    const subject = await screen.findByRole("button", { name: "This week's recipes" });
+
+    await user.click(subject);
+    await within(await screen.findByRole("dialog")).findByTitle("Sent email");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(subject);
+    await within(await screen.findByRole("dialog")).findByTitle("Sent email");
+
+    // A sent email never changes, so the cached one is shown.
+    expect(getSentEmail).toHaveBeenCalledTimes(1);
   });
 });

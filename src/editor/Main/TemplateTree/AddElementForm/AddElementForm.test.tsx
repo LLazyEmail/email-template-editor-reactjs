@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getAllElements } from "@/api/main";
+import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import AddElementForm from "./AddElementForm";
 
 vi.mock("@/api/main", () => ({
@@ -21,7 +22,9 @@ describe("TemplateTree AddElementForm", () => {
   it("loads library elements and submits an element node with placeholder fills", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
-    render(<AddElementForm templateId="t1" data={parent} onSubmit={onSubmit} onCancel={vi.fn()} />);
+    renderWithQueryClient(
+      <AddElementForm templateId="t1" data={parent} onSubmit={onSubmit} onCancel={vi.fn()} />,
+    );
 
     await waitFor(() => expect(getAllElements).toHaveBeenCalledWith("t1"));
 
@@ -64,7 +67,9 @@ describe("TemplateTree AddElementForm", () => {
   it("submits raw HTML when type is HTML", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
-    render(<AddElementForm templateId="t1" data={parent} onSubmit={onSubmit} onCancel={vi.fn()} />);
+    renderWithQueryClient(
+      <AddElementForm templateId="t1" data={parent} onSubmit={onSubmit} onCancel={vi.fn()} />,
+    );
 
     await user.type(screen.getByLabelText("Title"), "Footer");
     await user.click(screen.getAllByRole("combobox")[0]);
@@ -89,7 +94,9 @@ describe("TemplateTree AddElementForm", () => {
   it("does not submit without a type", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
-    render(<AddElementForm templateId="t1" data={parent} onSubmit={onSubmit} onCancel={vi.fn()} />);
+    renderWithQueryClient(
+      <AddElementForm templateId="t1" data={parent} onSubmit={onSubmit} onCancel={vi.fn()} />,
+    );
 
     await user.type(screen.getByLabelText("Title"), "Something");
     await user.click(screen.getByRole("button", { name: "Submit" }));
@@ -102,7 +109,9 @@ describe("TemplateTree AddElementForm", () => {
   it("calls onCancel", async () => {
     const user = userEvent.setup();
     const onCancel = vi.fn();
-    render(<AddElementForm templateId="t1" data={parent} onSubmit={vi.fn()} onCancel={onCancel} />);
+    renderWithQueryClient(
+      <AddElementForm templateId="t1" data={parent} onSubmit={vi.fn()} onCancel={onCancel} />,
+    );
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 

@@ -2,9 +2,9 @@
 
 import { Alert, Button, Form, Input, Modal, Select, notification } from "antd";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react";
-import { sendEmail } from "../../../api/main";
+import React from "react";
 import type { SendEmail } from "../../../api/main.types";
+import { useSendEmail } from "../../../queries/sentEmails";
 import { notifyError } from "../notifyError";
 
 /** Limits of POST /templates/:templateId/send (SendEmailBody). */
@@ -38,7 +38,8 @@ interface SendEmailModalProps {
  */
 const SendEmailModal = ({ open, templateId, defaultSubject, onClose }: SendEmailModalProps) => {
   const router = useRouter();
-  const [submitting, setSubmitting] = useState(false);
+  // Marks the sent-emails log stale, so /sent shows the new entry.
+  const sendMutation = useSendEmail(templateId);
 
   const openSentEmails = () => {
     notification.destroy(SENT_NOTIFICATION_KEY);
@@ -46,8 +47,8 @@ const SendEmailModal = ({ open, templateId, defaultSubject, onClose }: SendEmail
   };
 
   const onFinish = ({ to, subject }: SendEmail) => {
-    setSubmitting(true);
-    sendEmail(templateId, { to, subject: subject.trim() })
+    sendMutation
+      .mutateAsync({ to, subject: subject.trim() })
       .then(() => {
         notification.success({
           key: SENT_NOTIFICATION_KEY,
@@ -61,8 +62,7 @@ const SendEmailModal = ({ open, templateId, defaultSubject, onClose }: SendEmail
         });
         onClose();
       })
-      .catch(notifyError("Could not send the email"))
-      .finally(() => setSubmitting(false));
+      .catch(notifyError("Could not send the email"));
   };
 
   return (
@@ -71,7 +71,7 @@ const SendEmailModal = ({ open, templateId, defaultSubject, onClose }: SendEmail
       title="Send email"
       okText="Send"
       onCancel={onClose}
-      okButtonProps={{ htmlType: "submit", loading: submitting }}
+      okButtonProps={{ htmlType: "submit", loading: sendMutation.isPending }}
       destroyOnHidden
       modalRender={(dom) => (
         <Form

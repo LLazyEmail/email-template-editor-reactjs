@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo } from "react";
 import { Button, Form, Input, Select } from "antd";
 import { AddElementFormProps } from "./AddElementForm.types";
-import { getAllElements } from "../../../../api/main";
-import { Element } from "../../../../api/main.types";
+import { useElements } from "../../../../queries/elements";
 import { extractPlaceholders } from "../nodeBuilders";
 
 const { TextArea } = Input;
@@ -12,7 +11,9 @@ const { Option } = Select;
 const AddElementForm = ({ templateId, onCancel, onSubmit, data }: AddElementFormProps) => {
   const [form] = Form.useForm();
   const elementKey = Form.useWatch("elementKey", form);
-  const [elements, setElements] = useState<Element[]>([]);
+  // Shared with the Elements panel, so an element added there is offered here too.
+  const elementsQuery = useElements(templateId);
+  const elements = useMemo(() => elementsQuery.data ?? [], [elementsQuery.data]);
 
   const onReset = () => {
     form.resetFields();
@@ -37,12 +38,6 @@ const AddElementForm = ({ templateId, onCancel, onSubmit, data }: AddElementForm
   //     default:
   //   }
   // };
-
-  useEffect(() => {
-    getAllElements(templateId).then((data) => {
-      setElements(data);
-    });
-  }, [templateId]);
 
   const elementIdOptions = elements.map((element) => ({
     value: element.key,

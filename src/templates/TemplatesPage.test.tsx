@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { notification } from "antd";
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTemplate, deleteTemplate, listTemplates, renameTemplate } from "@/api/main";
+import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import TemplatesPage from "./TemplatesPage";
 
 const push = vi.fn();
@@ -35,7 +36,7 @@ const rowOf = async (name: string) => (await screen.findByText(name)).closest("t
 
 describe("TemplatesPage", () => {
   it("lists the templates with links to the editor", async () => {
-    render(<TemplatesPage />);
+    renderWithQueryClient(<TemplatesPage />);
 
     expect(await screen.findByRole("link", { name: "Weekly digest" })).toHaveAttribute(
       "href",
@@ -50,7 +51,7 @@ describe("TemplatesPage", () => {
   it("offers to create the first template when there are none", async () => {
     vi.mocked(listTemplates).mockResolvedValue([]);
     const user = userEvent.setup();
-    render(<TemplatesPage />);
+    renderWithQueryClient(<TemplatesPage />);
 
     expect(await screen.findByText("No templates yet")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Create a template" }));
@@ -60,7 +61,7 @@ describe("TemplatesPage", () => {
   it("creates a template and opens it in the editor", async () => {
     vi.mocked(createTemplate).mockResolvedValue({ ...weekly, id: "new-1", name: "Launch" });
     const user = userEvent.setup();
-    render(<TemplatesPage />);
+    renderWithQueryClient(<TemplatesPage />);
     await screen.findByText("Weekly digest");
 
     await user.click(screen.getByRole("button", { name: /New template/ }));
@@ -74,7 +75,7 @@ describe("TemplatesPage", () => {
 
   it("requires a name", async () => {
     const user = userEvent.setup();
-    render(<TemplatesPage />);
+    renderWithQueryClient(<TemplatesPage />);
     await screen.findByText("Weekly digest");
 
     await user.click(screen.getByRole("button", { name: /New template/ }));
@@ -91,7 +92,7 @@ describe("TemplatesPage", () => {
       response: { data: { error: { code: "VALIDATION_ERROR", message: "name is too long" } } },
     });
     const user = userEvent.setup();
-    render(<TemplatesPage />);
+    renderWithQueryClient(<TemplatesPage />);
     await screen.findByText("Weekly digest");
 
     await user.click(screen.getByRole("button", { name: /New template/ }));
@@ -112,7 +113,7 @@ describe("TemplatesPage", () => {
   it("renames a template and reloads the list", async () => {
     const user = userEvent.setup();
     // StrictMode, as in next dev: the prefilled name must survive the double mount.
-    render(<TemplatesPage />, { wrapper: StrictMode });
+    renderWithQueryClient(<TemplatesPage />, { wrapper: StrictMode });
     await screen.findByText("Weekly digest");
     const loads = vi.mocked(listTemplates).mock.calls.length;
 
@@ -132,7 +133,7 @@ describe("TemplatesPage", () => {
 
   it("deletes a template after confirmation", async () => {
     const user = userEvent.setup();
-    render(<TemplatesPage />);
+    renderWithQueryClient(<TemplatesPage />);
     await screen.findByText("Promo");
 
     await user.click(screen.getByRole("button", { name: "Delete Promo" }));
@@ -145,7 +146,7 @@ describe("TemplatesPage", () => {
 
   it("shows why the list could not be loaded", async () => {
     vi.mocked(listTemplates).mockRejectedValue(new Error("Network Error"));
-    render(<TemplatesPage />);
+    renderWithQueryClient(<TemplatesPage />);
 
     await waitFor(() =>
       expect(notification.error).toHaveBeenCalledWith({
@@ -154,5 +155,25 @@ describe("TemplatesPage", () => {
       }),
     );
     expect(screen.getByRole("button", { name: /New template/ })).toBeInTheDocument();
+  });
+
+  it("shows the new template in the list after creating it", async () => {
+    const launch = { ...weekly, id: "new-1", name: "Launch" };
+    vi.mocked(createTemplate).mockResolvedValue(launch);
+    const user = userEvent.setup();
+    renderWithQueryClient(<TemplatesPage />);
+    await screen.findByText("Weekly digest");
+    vi.mocked(listTemplates).mockResolvedValue([launch, weekly, promo]);
+
+    await user.click(screen.getByRole("button", { name: /New template/ }));
+    const dialog = await screen.findByRole("dialog", { name: "New template" });
+    await user.type(within(dialog).getByLabelText("Name"), "Launch");
+    await user.click(within(dialog).getByRole("button", { name: "Create" }));
+
+    expect(await screen.findByRole("link", { name: "Launch" })).toHaveAttribute(
+      "href",
+      "/templates/new-1",
+    );
+    expect(listTemplates).toHaveBeenCalledTimes(2);
   });
 });
