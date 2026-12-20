@@ -19,7 +19,7 @@ This is a **visual email template editor**. Users build a tree of email elements
 - Next.js 16 (App Router, Turbopack)
 - React 19
 - Ant Design 6
-- Axios for API calls
+- Axios for API calls, TanStack Query (React Query 5) for loading and caching them in components
 - TypeScript
 - Vitest + Testing Library for tests
 
@@ -43,6 +43,7 @@ src/
     openapi.types.ts          # Generated from openapi.json (npm run api:sync), do not edit
     apiUrl.ts                 # Backend URL resolution (shared with the CSP)
     errors.ts                 # errorMessage(): readable message from a failed API call
+  queries/                    # React Query hooks over src/api/main.ts: keys.ts, queryClient.ts, invalidate.ts, one file per resource
   ai/                         # AI assistant (no React): providers, tools, agent loop, keyStore
   editor/Main/                 # Editor UI (client components)
     Main.tsx                  # Editor screen for one template (templateId prop): header, toolbar, workspace
@@ -55,7 +56,8 @@ src/
   templates/                  # Templates list page: create, rename, delete, open in the editor
   sent/                       # Sent emails log page with a drawer that shows the sent HTML
   security/                   # Content-Security-Policy builder
-  shell/                      # App frame: sidebar navigation, header with the System/Light/Dark theme menu (cookie + OS hint, read in app/layout.tsx)
+  shell/                      # App frame: sidebar navigation, header with the System/Light/Dark theme menu (cookie + OS hint, read in app/layout.tsx), QueryProvider
+  test/                       # Test helpers: renderWithQueryClient
   types/                      # Shared types (e.g. TemplateTree)
   index.css                   # Global styles
   setupTests.ts               # Vitest setup (jest-dom, matchMedia/ResizeObserver polyfills)
@@ -85,7 +87,7 @@ tsconfig.json                 # Paths: @/* → ./src/*
 
 - Anything that uses hooks, Ant Design, `window`, or browser APIs must be a **client component**.
 - Add `"use client";` at the top of the file.
-- Currently marked client: `Main.tsx`, `Elements.tsx`, `TemplateTree.tsx`, `Preview.tsx`, `Preview/EmailFrame.tsx`, `SendEmailModal/SendEmailModal.tsx`, `Chat/ChatPanel.tsx`, `Chat/AiSettingsModal.tsx`, `src/templates/TemplatesPage.tsx`, `src/templates/TemplateNameModal.tsx`, `src/sent/SentEmailsPage.tsx`, `src/shell/AppShell.tsx`.
+- Currently marked client: `Main.tsx`, `Elements.tsx`, `TemplateTree.tsx`, `Preview.tsx`, `Preview/EmailFrame.tsx`, `SendEmailModal/SendEmailModal.tsx`, `Chat/ChatPanel.tsx`, `Chat/AiSettingsModal.tsx`, `src/templates/TemplatesPage.tsx`, `src/templates/TemplateNameModal.tsx`, `src/sent/SentEmailsPage.tsx`, `src/shell/AppShell.tsx`, `src/shell/QueryProvider.tsx`.
 - Routes (`app/`) stay server components that render one client page component. Dynamic `params` are a Promise in Next 16: `const { id } = await params`.
 - Theme: colors come from antd tokens (`var(--ant-…)` in CSS, `theme.useToken()` in TSX) so they follow the dark theme; do not hard-code light colors.
 - Pages are rendered per request (`export const dynamic = "force-dynamic"` in `app/layout.tsx`) because the CSP nonce changes on every request. Do not switch to static export (`output: "export"`).
@@ -99,6 +101,14 @@ tsconfig.json                 # Paths: @/* → ./src/*
 - Do not import this module from pure server components without care.
 - Do not call `axios` directly from UI components.
 
+### Data in components (`src/queries/`)
+
+- Components load and change data **only through the React Query hooks in `src/queries/`**, never by importing `src/api/main` (ESLint enforces it in `src/editor`, `src/templates`, `src/sent`, `src/shell`; tests may import it to mock it). No `useEffect` + `useState` copies of server data.
+- Hooks wrap the functions of `src/api/main.ts`; axios stays in `src/api/`. `src/queries/` may use React but not antd or editor UI.
+- Keys come from `src/queries/keys.ts`. Each mutation invalidates what it changed: tree or elements → `tree(id)` / `elements(id)` + the templates list (its `updatedAt`); template create/rename/delete → the templates list; send → the sent-emails log.
+- The `QueryClient` is created in `src/shell/QueryProvider.tsx` (inside `AppShell`): one retry for network errors and 5xx, none for 4xx, no refetch on window focus. In `npm run dev` it also renders the TanStack Query Devtools (the button above Next's dev indicator, bottom-right).
+- The AI tools (`src/ai/tools.ts`) call `src/api/main.ts` directly; `Main.tsx` invalidates what they report in `onAssistantChange`.
+
 ### Styling
 
 - Ant Design 6 (`antd`). Reset CSS is imported in `app/layout.tsx`.
@@ -111,6 +121,7 @@ tsconfig.json                 # Paths: @/* → ./src/*
 - Config: `vitest.config.mts`.
 - Setup: `src/setupTests.ts` (jest-dom matchers + cleanup).
 - Mock API calls with `vi.mock("@/api/main", …)` so tests do not hit the network.
+- Render components that use `src/queries` hooks with `renderWithQueryClient` (`src/test/renderWithQueryClient.tsx`): a fresh cache per test, no retries.
 - Tests live next to the code (`*.test.ts(x)`). Example: `src/editor/Main/Main.test.tsx`.
 - E2E: Playwright specs in `e2e/` (`npm run test:e2e`).
 

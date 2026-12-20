@@ -15,8 +15,12 @@ The editor needs two processes: this Next.js app on **:3000** and the backend AP
 ## 2. Start what is missing (in the background)
 
 ```bash
-# backend (in-memory sample data from db.json)
-cd ../email-template-editor-nodejs && npm install && npm run dev   # :9000
+# backend: Postgres, then the API (it applies its migrations on startup)
+cd ../email-template-editor-nodejs && npm install
+docker compose up -d postgres                                       # :5432
+export DATABASE_URL=postgres://postgres:postgres@localhost:5432/email_editor
+npm run db:import-json -- ./db.json                                 # optional sample data, safe to repeat
+npm run dev                                                         # :9000
 
 # frontend
 npm run dev                                                         # :3000

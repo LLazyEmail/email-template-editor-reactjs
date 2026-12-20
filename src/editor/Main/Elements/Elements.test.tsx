@@ -1,8 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { notification } from "antd";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addElement, deleteElement, getAllElements, updateElement } from "@/api/main";
+import { invalidateElements } from "@/queries/invalidate";
+import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import Elements from "./Elements";
 
 vi.mock("@/api/main", () => ({
@@ -24,24 +26,38 @@ beforeEach(() => {
 
 describe("Elements", () => {
   it("lists the elements from the backend", async () => {
-    render(<Elements templateId="t1" />);
+    renderWithQueryClient(<Elements templateId="t1" />);
 
     expect(await screen.findByText("Header")).toBeInTheDocument();
     expect(getAllElements).toHaveBeenCalledTimes(1);
     expect(getAllElements).toHaveBeenCalledWith("t1");
   });
 
-  it("reloads the list when refreshKey changes", async () => {
-    const { rerender } = render(<Elements templateId="t1" refreshKey={0} />);
+  it("reloads the list when the elements were changed elsewhere (e.g. by the AI assistant)", async () => {
+    const { queryClient } = renderWithQueryClient(<Elements templateId="t1" />);
     await screen.findByText("Header");
+    vi.mocked(getAllElements).mockResolvedValue([{ ...header, title: "Changed header" }]);
 
-    rerender(<Elements templateId="t1" refreshKey={1} />);
+    await act(() => invalidateElements(queryClient, "t1"));
 
-    await waitFor(() => expect(getAllElements).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("Changed header")).toBeInTheDocument();
+    expect(getAllElements).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares the library with other components without loading it twice", async () => {
+    renderWithQueryClient(
+      <>
+        <Elements templateId="t1" />
+        <Elements templateId="t1" />
+      </>,
+    );
+
+    expect(await screen.findAllByText("Header")).toHaveLength(2);
+    expect(getAllElements).toHaveBeenCalledTimes(1);
   });
 
   it("loads the library of another template when templateId changes", async () => {
-    const { rerender } = render(<Elements templateId="t1" />);
+    const { rerender } = renderWithQueryClient(<Elements templateId="t1" />);
     await screen.findByText("Header");
 
     rerender(<Elements templateId="t2" />);
@@ -51,7 +67,7 @@ describe("Elements", () => {
 
   it("adds an element from the modal and reloads the list", async () => {
     const user = userEvent.setup();
-    render(<Elements templateId="t1" />);
+    renderWithQueryClient(<Elements templateId="t1" />);
     await screen.findByText("Header");
 
     await user.click(screen.getByRole("button", { name: "Add element" }));
@@ -71,7 +87,7 @@ describe("Elements", () => {
 
   it("edits an element with its key", async () => {
     const user = userEvent.setup();
-    render(<Elements templateId="t1" />);
+    renderWithQueryClient(<Elements templateId="t1" />);
     await screen.findByText("Header");
 
     await user.click(screen.getByRole("button", { name: "edit" }));
@@ -93,7 +109,7 @@ describe("Elements", () => {
 
   it("deletes an element and reloads the list", async () => {
     const user = userEvent.setup();
-    render(<Elements templateId="t1" />);
+    renderWithQueryClient(<Elements templateId="t1" />);
     await screen.findByText("Header");
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
@@ -104,7 +120,7 @@ describe("Elements", () => {
 
   it("shows why the list could not be loaded and keeps the screen usable", async () => {
     vi.mocked(getAllElements).mockRejectedValue(new Error("Network Error"));
-    render(<Elements templateId="t1" />);
+    renderWithQueryClient(<Elements templateId="t1" />);
 
     await waitFor(() =>
       expect(notification.error).toHaveBeenCalledWith({
@@ -120,7 +136,7 @@ describe("Elements", () => {
       response: { data: { error: { code: "VALIDATION", message: "title is required" } } },
     });
     const user = userEvent.setup();
-    render(<Elements templateId="t1" />);
+    renderWithQueryClient(<Elements templateId="t1" />);
     await screen.findByText("Header");
 
     await user.click(screen.getByRole("button", { name: "Add element" }));

@@ -6,6 +6,7 @@ import type { MenuProps, ThemeConfig } from "antd";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useEffect, useState } from "react";
+import QueryProvider from "./QueryProvider";
 import ThemeToggle from "./ThemeToggle";
 import { type ThemeMode, type ThemePreference, resolveThemeMode, themeCookie } from "./themeMode";
 import "./AppShell.css";
@@ -48,7 +49,10 @@ export function navKey(pathname: string | null): string | undefined {
   return undefined;
 }
 
-/** App frame: sidebar navigation, a header with the theme menu, and the theme for everything inside. */
+/**
+ * App frame: sidebar navigation, a header with the theme menu, and the theme and the data cache
+ * (React Query) for everything inside.
+ */
 const AppShell = ({ initialPreference, initialSystemMode, children }: AppShellProps) => {
   const [preference, setPreference] = useState<ThemePreference>(initialPreference);
   const [systemMode, setSystemMode] = useState<ThemeMode>(initialSystemMode);
@@ -79,24 +83,30 @@ const AppShell = ({ initialPreference, initialSystemMode, children }: AppShellPr
   };
 
   return (
-    <ConfigProvider theme={themeConfig(mode)}>
-      <Layout className="app-shell">
-        {/* "light" sider and menu use the container colors, which the dark algorithm darkens. */}
-        <Layout.Sider className="app-sider" theme="light" width={240} breakpoint="lg" collapsible>
-          {/* Collapses to icons below the lg breakpoint; the trigger at the bottom toggles it. */}
-          <nav className="app-nav" aria-label="Main navigation">
-            <Menu mode="inline" selectedKeys={selectedKey ? [selectedKey] : []} items={menuItems} />
-          </nav>
-        </Layout.Sider>
-        <Layout className="app-body">
-          <Layout.Header className="app-header">
-            <ThemeToggle preference={preference} onChange={onPreferenceChange} />
-          </Layout.Header>
-          {/* A div, not Layout.Content: that renders <main>, and the page has its own landmarks. */}
-          <div className="app-content">{children}</div>
+    <QueryProvider>
+      <ConfigProvider theme={themeConfig(mode)}>
+        <Layout className="app-shell">
+          {/* "light" sider and menu use the container colors, which the dark algorithm darkens. */}
+          <Layout.Sider className="app-sider" theme="light" width={240} breakpoint="lg" collapsible>
+            {/* Collapses to icons below the lg breakpoint; the trigger at the bottom toggles it. */}
+            <nav className="app-nav" aria-label="Main navigation">
+              <Menu
+                mode="inline"
+                selectedKeys={selectedKey ? [selectedKey] : []}
+                items={menuItems}
+              />
+            </nav>
+          </Layout.Sider>
+          <Layout className="app-body">
+            <Layout.Header className="app-header">
+              <ThemeToggle preference={preference} onChange={onPreferenceChange} />
+            </Layout.Header>
+            {/* A div, not Layout.Content: that renders <main>, and the page has its own landmarks. */}
+            <div className="app-content">{children}</div>
+          </Layout>
         </Layout>
-      </Layout>
-    </ConfigProvider>
+      </ConfigProvider>
+    </QueryProvider>
   );
 };
 

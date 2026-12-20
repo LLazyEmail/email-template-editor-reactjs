@@ -13,11 +13,11 @@ import {
   Typography,
 } from "antd";
 import type { TableProps } from "antd";
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { getSentEmail, listSentEmails } from "../api/main";
-import type { SentEmail, SentEmailSummary } from "../api/main.types";
+import React, { useMemo, useState } from "react";
+import type { SentEmailSummary } from "../api/main.types";
 import EmailFrame from "../editor/Main/Preview/EmailFrame";
-import { notifyError } from "../editor/Main/notifyError";
+import { useErrorNotification } from "../editor/Main/notifyError";
+import { useSentEmail, useSentEmails } from "../queries/sentEmails";
 import "./SentEmailsPage.css";
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString();
@@ -55,37 +55,26 @@ const StatusTag = ({ status }: { status: SentEmailSummary["status"] }) => (
 
 /** The log of sent emails, newest first; a row opens the email as it was sent. */
 const SentEmailsPage = () => {
-  const [emails, setEmails] = useState<SentEmailSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const emailsQuery = useSentEmails();
+  /** The email the drawer shows. Its query is keyed by id, so a slower answer for an earlier click never shows. */
   const [openId, setOpenId] = useState<string | null>(null);
-  const [opened, setOpened] = useState<SentEmail | null>(null);
-  /** The email the drawer waits for; a slower answer for an earlier click is dropped. */
-  const requestedId = useRef<string | null>(null);
+  const openedQuery = useSentEmail(openId);
+  useErrorNotification(emailsQuery.error, "Could not load the sent emails");
+  useErrorNotification(openedQuery.error, "Could not open the email");
 
-  useEffect(() => {
-    listSentEmails()
-      .then(setEmails)
-      .catch(notifyError("Could not load the sent emails"))
-      .finally(() => setLoading(false));
-  }, []);
+  const emails = useMemo(() => emailsQuery.data ?? [], [emailsQuery.data]);
+  const loading = emailsQuery.isPending;
+  const opened = openedQuery.data;
+  // An email that could not be loaded closes the drawer; the notification says why.
+  const drawerOpen = openId !== null && !openedQuery.isError;
 
   const openEmail = (id: string) => {
-    requestedId.current = id;
+    // Clicking the email that just failed again asks the backend again.
+    if (id === openId && openedQuery.isError) void openedQuery.refetch();
     setOpenId(id);
-    setOpened(null);
-    getSentEmail(id)
-      .then((email) => {
-        if (requestedId.current === id) setOpened(email);
-      })
-      .catch((error: unknown) => {
-        if (requestedId.current !== id) return;
-        setOpenId(null);
-        notifyError("Could not open the email")(error);
-      });
   };
 
   const closeEmail = () => {
-    requestedId.current = null;
     setOpenId(null);
   };
 
@@ -169,7 +158,7 @@ const SentEmailsPage = () => {
       />
 
       <Drawer
-        open={openId !== null}
+        open={drawerOpen}
         onClose={closeEmail}
         size="large"
         title={opened?.subject ?? "Sent email"}

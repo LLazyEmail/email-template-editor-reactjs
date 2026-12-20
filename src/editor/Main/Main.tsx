@@ -2,19 +2,22 @@
 
 import { ArrowLeftOutlined, SendOutlined } from "@ant-design/icons";
 import { Button, Collapse, Modal, Result, Skeleton, Typography, notification } from "antd";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { saveTree, getTemplate, getTree, generate } from "../../api/main";
+import { useQueryClient } from "@tanstack/react-query";
 import { isNotFound } from "../../api/errors";
-import { SaveTree, TemplateSummary, TreeNodeData } from "../../api/main.types";
+import { SaveTree } from "../../api/main.types";
+import { invalidateElements, invalidateTree } from "../../queries/invalidate";
+import { useGenerate, useTemplate } from "../../queries/templates";
+import { useSaveTree, useTree } from "../../queries/tree";
 import TemplateTree from "./TemplateTree/TemplateTree";
 import AddRootElementForm from "./AddRootElementForm/AddRootElementForm";
 import Elements from "./Elements/Elements";
 import Preview from "./Preview/Preview";
 import SendEmailModal from "./SendEmailModal/SendEmailModal";
-import { notifyError } from "./notifyError";
+import { notifyError, useErrorNotification } from "./notifyError";
 import type { ChangedResource } from "../../ai/tools";
 import "./Main.css";
 
@@ -31,41 +34,27 @@ interface MainProps {
 
 const Main = ({ templateId }: MainProps) => {
   const router = useRouter();
-  const [template, setTemplate] = useState<TemplateSummary | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const [templateTree, setTemplateTree] = useState<TreeNodeData[]>([]);
+  const queryClient = useQueryClient();
+  const templateQuery = useTemplate(templateId);
+  const treeQuery = useTree(templateId);
+  const saveTreeMutation = useSaveTree(templateId);
+  const generateMutation = useGenerate(templateId);
   const [isSendOpen, setIsSendOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [generatedTemplateLink, setGeneratedTemplateLink] = useState("");
-  const [elementsVersion, setElementsVersion] = useState(0);
+
+  const template = templateQuery.data;
+  const templateTree = treeQuery.data ?? [];
 
   /** A 404 means the template does not exist (any more): the page says so instead of a toast. */
-  const handleLoadError = useCallback(
-    (title: string) => (error: unknown) => {
-      if (isNotFound(error)) setNotFound(true);
-      else notifyError(title)(error);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    getTemplate(templateId).then(setTemplate).catch(handleLoadError("Could not load the template"));
-  }, [templateId, handleLoadError]);
-
-  const getTreeData = useCallback(() => {
-    getTree(templateId)
-      .then((data) => {
-        setTemplateTree(data);
-      })
-      .catch(handleLoadError("Could not load the template tree"));
-  }, [templateId, handleLoadError]);
-
-  useEffect(() => {
-    getTreeData();
-  }, [getTreeData]);
+  const notFound = isNotFound(templateQuery.error) || isNotFound(treeQuery.error);
+  const unlessNotFound = (error: unknown) => (isNotFound(error) ? null : error);
+  useErrorNotification(unlessNotFound(templateQuery.error), "Could not load the template");
+  useErrorNotification(unlessNotFound(treeQuery.error), "Could not load the template tree");
 
   const onHandleGenerate = () => {
-    generate(templateId)
+    generateMutation
+      .mutateAsync()
       .then((link) => {
         notification.success({ title: "Generated successfully" });
         setGeneratedTemplateLink(link);
@@ -82,11 +71,10 @@ const Main = ({ templateId }: MainProps) => {
       { title: "root", key: "1", value: values.value, children: [] },
     ];
 
-    saveTree(templateId, { treeData: root })
-      .then(() => {
-        setIsModalOpen(false);
-        getTreeData();
-      })
+    // The tree reloads (the mutation invalidates it) before the dialog closes.
+    saveTreeMutation
+      .mutateAsync({ treeData: root })
+      .then(() => setIsModalOpen(false))
       .catch(notifyError("Could not save the root element"));
   };
 
@@ -94,9 +82,10 @@ const Main = ({ templateId }: MainProps) => {
     setIsModalOpen(false);
   };
 
+  // The assistant's tools call the API directly; reload what they changed.
   const onAssistantChange = (resource: ChangedResource) => {
-    if (resource === "tree") getTreeData();
-    else setElementsVersion((version) => version + 1);
+    if (resource === "tree") void invalidateTree(queryClient, templateId);
+    else void invalidateElements(queryClient, templateId);
   };
 
   const onOpenLink = () => {
@@ -202,18 +191,12 @@ const Main = ({ templateId }: MainProps) => {
               {
                 key: "tree",
                 label: "Template tree",
-                children: (
-                  <TemplateTree
-                    templateId={templateId}
-                    treeData={templateTree}
-                    refresh={getTreeData}
-                  />
-                ),
+                children: <TemplateTree templateId={templateId} />,
               },
               {
                 key: "elements",
                 label: "Elements",
-                children: <Elements templateId={templateId} refreshKey={elementsVersion} />,
+                children: <Elements templateId={templateId} />,
               },
             ]}
           />

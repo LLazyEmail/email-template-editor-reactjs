@@ -5,10 +5,15 @@ import { Button, Empty, Flex, Popconfirm, Space, Table, Typography } from "antd"
 import type { TableProps } from "antd";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useCallback, useEffect, useState } from "react";
-import { createTemplate, deleteTemplate, listTemplates, renameTemplate } from "../api/main";
+import React, { useState } from "react";
 import type { TemplateSummary } from "../api/main.types";
-import { notifyError } from "../editor/Main/notifyError";
+import { notifyError, useErrorNotification } from "../editor/Main/notifyError";
+import {
+  useCreateTemplate,
+  useDeleteTemplate,
+  useRenameTemplate,
+  useTemplates,
+} from "../queries/templates";
 import TemplateNameModal from "./TemplateNameModal";
 
 export const templatePath = (id: string) => `/templates/${encodeURIComponent(id)}`;
@@ -18,42 +23,35 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString();
 /** The list of templates: open one in the editor, create, rename or delete. */
 const TemplatesPage = () => {
   const router = useRouter();
-  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<TemplateSummary | null>(null);
+  const templatesQuery = useTemplates();
+  const createMutation = useCreateTemplate();
+  const renameMutation = useRenameTemplate();
+  const deleteMutation = useDeleteTemplate();
+  useErrorNotification(templatesQuery.error, "Could not load the templates");
 
-  const load = useCallback(
-    () =>
-      listTemplates()
-        .then(setTemplates)
-        .catch(notifyError("Could not load the templates"))
-        .finally(() => setLoading(false)),
-    [],
-  );
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const templates = templatesQuery.data ?? [];
+  const loading = templatesQuery.isPending;
 
   const onCreate = (name: string) =>
-    createTemplate({ name })
+    createMutation
+      .mutateAsync(name)
       .then((created) => {
         setCreating(false);
         router.push(templatePath(created.id));
       })
       .catch(notifyError("Could not create the template"));
 
+  // The list reloads (the mutation invalidates it) before the dialog closes.
   const onRename = (name: string) =>
-    renameTemplate(renaming!.id, { name })
-      .then(() => {
-        setRenaming(null);
-        return load();
-      })
+    renameMutation
+      .mutateAsync({ templateId: renaming!.id, name })
+      .then(() => setRenaming(null))
       .catch(notifyError("Could not rename the template"));
 
   const onDelete = (template: TemplateSummary) =>
-    deleteTemplate(template.id).then(load).catch(notifyError("Could not delete the template"));
+    deleteMutation.mutateAsync(template.id).catch(notifyError("Could not delete the template"));
 
   const columns: TableProps<TemplateSummary>["columns"] = [
     {

@@ -14,10 +14,10 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.types.ts", "src/setupTests.ts"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.types.ts", "src/setupTests.ts", "src/test/**"],
       reporter: ["text-summary", "html"],
       // A ratchet: set just below the current numbers. Raise them when coverage goes up; never lower them.
-      thresholds: { lines: 91, statements: 89, functions: 87, branches: 78 },
+      thresholds: { lines: 93, statements: 91, functions: 91, branches: 81 },
     },
   },
   resolve: {

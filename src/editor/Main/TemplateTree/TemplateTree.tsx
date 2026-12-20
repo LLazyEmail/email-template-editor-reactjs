@@ -1,6 +1,6 @@
 "use client";
 
-import { Dropdown, MenuProps, Tree, Modal, notification } from "antd";
+import { Dropdown, MenuProps, Skeleton, Tree, Modal, notification } from "antd";
 import { notifyError } from "../notifyError";
 // import type { DataNode, TreeProps } from "antd/es/tree";
 import React, { useState } from "react";
@@ -8,14 +8,25 @@ import { AddElementFormValues, ModalState, TemplateTreeProps } from "./TemplateT
 
 import EditElementForm from "./EditElementForm/EditElementForm";
 import { TemplateTree as TemplateTreeNode } from "../../../types";
-import { updateTreeNode, addTreeNode, deleteTreeNode } from "../../../api/main";
 import type { UpdateTreeNode } from "../../../api/main.types";
+import {
+  useAddTreeNode,
+  useDeleteTreeNode,
+  useTree,
+  useUpdateTreeNode,
+} from "../../../queries/tree";
 import AddElementForm from "./AddElementForm/AddElementForm";
 import { buildElementNode, buildHtmlNode } from "./nodeBuilders";
 
 type MenuInfo = Parameters<NonNullable<MenuProps["onClick"]>>[0];
 
-const TemplateTree = (props: TemplateTreeProps) => {
+/** The template's tree (shared with the editor's preview); every change reloads it. */
+const TemplateTree = ({ templateId }: TemplateTreeProps) => {
+  // Main shows the error when the tree cannot be loaded.
+  const treeQuery = useTree(templateId);
+  const addMutation = useAddTreeNode(templateId);
+  const updateMutation = useUpdateTreeNode(templateId);
+  const deleteMutation = useDeleteTreeNode(templateId);
   const [modalAddElement, setModalAddElement] = useState<ModalState>({
     isOpen: false,
     data: null,
@@ -45,10 +56,8 @@ const TemplateTree = (props: TemplateTreeProps) => {
       add: () => setModalAddElement({ isOpen: true, data: item }),
       edit: () => setModalEditElement({ isOpen: true, data: item }),
       delete: () => {
-        deleteTreeNode(props.templateId, { key: item.key as string })
-          .then(() => {
-            props.refresh();
-          })
+        deleteMutation
+          .mutateAsync({ key: item.key as string })
           .catch(notifyError("Could not delete the node"));
       },
     };
@@ -59,15 +68,13 @@ const TemplateTree = (props: TemplateTreeProps) => {
   };
 
   const onSubmitModalEdit = (values: UpdateTreeNode) => {
-    updateTreeNode(props.templateId, {
-      value: values.value,
-      key: values.key,
-      title: values.title,
-    })
-      .then(() => {
-        props.refresh();
-        setModalEditElement({ isOpen: false, data: null });
+    updateMutation
+      .mutateAsync({
+        value: values.value,
+        key: values.key,
+        title: values.title,
       })
+      .then(() => setModalEditElement({ isOpen: false, data: null }))
       .catch(notifyError("Could not update the node"));
 
     // const root: SaveTree["treeData"] = [
@@ -103,11 +110,7 @@ const TemplateTree = (props: TemplateTreeProps) => {
             value: values.value ?? "",
           });
 
-    addTreeNode(props.templateId, data)
-      .then(() => {
-        props.refresh();
-      })
-      .catch(notifyError("Could not add the node"));
+    addMutation.mutateAsync(data).catch(notifyError("Could not add the node"));
 
     setModalAddElement({ isOpen: false, data: null });
   };
@@ -120,11 +123,14 @@ const TemplateTree = (props: TemplateTreeProps) => {
     setModalAddElement({ isOpen: false, data: null });
   };
 
+  // Rendered once loaded: defaultExpandAll only expands the nodes the Tree mounts with.
+  if (!treeQuery.data) return <Skeleton active />;
+
   return (
     <>
       <Tree
         defaultExpandAll
-        treeData={props.treeData}
+        treeData={treeQuery.data}
         titleRender={(item) => (
           <Dropdown
             menu={{ items, onClick: (e) => handleMenuClick(e, item) }}
@@ -161,7 +167,7 @@ const TemplateTree = (props: TemplateTreeProps) => {
       >
         {modalAddElement.data ? (
           <AddElementForm
-            templateId={props.templateId}
+            templateId={templateId}
             data={modalAddElement.data}
             onSubmit={onSubmitModalAdd}
             onCancel={handleCancelModalAdd}

@@ -1,11 +1,22 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { notification } from "antd";
 import { beforeEach, expect, test, vi } from "vitest";
 import { generate, getAllElements, getTemplate, getTree, saveTree, sendEmail } from "@/api/main";
+import { renderWithQueryClient } from "@/test/renderWithQueryClient";
 import Main from "./Main";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+// The real panel needs an AI provider; this one reports changes the way its tools do.
+vi.mock("./Chat/ChatPanel", () => ({
+  default: ({ onChange }: { onChange: (resource: "tree" | "elements") => void }) => (
+    <>
+      <button onClick={() => onChange("tree")}>Assistant changed the tree</button>
+      <button onClick={() => onChange("elements")}>Assistant changed the elements</button>
+    </>
+  ),
+}));
 
 const template = {
   id: "t1",
@@ -40,7 +51,7 @@ beforeEach(() => {
 });
 
 test("renders the editor for the template it was opened with", async () => {
-  render(<Main templateId="t1" />);
+  renderWithQueryClient(<Main templateId="t1" />);
   expect(await screen.findByRole("heading", { name: "Weekly digest" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Templates/ })).toHaveAttribute("href", "/templates");
   expect(screen.getByText(/Add root element/i)).toBeInTheDocument();
@@ -52,7 +63,7 @@ test("renders the editor for the template it was opened with", async () => {
 test("says so when the template does not exist", async () => {
   vi.mocked(getTemplate).mockRejectedValueOnce(notFound);
   vi.mocked(getTree).mockRejectedValueOnce(notFound);
-  render(<Main templateId="gone" />);
+  renderWithQueryClient(<Main templateId="gone" />);
 
   expect(await screen.findByText("Template not found")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Back to templates" })).toHaveAttribute(
@@ -66,7 +77,7 @@ test("says so when the template does not exist", async () => {
 
 test("shows an error when the template cannot be loaded", async () => {
   vi.mocked(getTemplate).mockRejectedValueOnce(new Error("Network Error"));
-  render(<Main templateId="t1" />);
+  renderWithQueryClient(<Main templateId="t1" />);
 
   await waitFor(() =>
     expect(notification.error).toHaveBeenCalledWith({
@@ -82,7 +93,7 @@ test("sends this template from the Send email dialog, once it has content", asyn
     { key: "1", title: "root", value: "<p>Hi</p>", children: [] },
   ]);
   const user = userEvent.setup();
-  render(<Main templateId="t1" />);
+  renderWithQueryClient(<Main templateId="t1" />);
 
   const send = screen.getByRole("button", { name: /Send email/ });
   expect(send).toBeDisabled();
@@ -105,7 +116,7 @@ test("sends this template from the Send email dialog, once it has content", asyn
 
 test("shows an error when the template tree cannot be loaded", async () => {
   vi.mocked(getTree).mockRejectedValueOnce(new Error("Network Error"));
-  render(<Main templateId="t1" />);
+  renderWithQueryClient(<Main templateId="t1" />);
 
   await waitFor(() =>
     expect(notification.error).toHaveBeenCalledWith({
@@ -118,7 +129,7 @@ test("shows an error when the template tree cannot be loaded", async () => {
 
 test("creates the root node in this template", async () => {
   const user = userEvent.setup();
-  render(<Main templateId="t1" />);
+  renderWithQueryClient(<Main templateId="t1" />);
 
   await user.click(await screen.findByRole("button", { name: "Add root element" }));
   const dialog = await screen.findByRole("dialog");
@@ -135,7 +146,7 @@ test("creates the root node in this template", async () => {
 test("generates this template and shows the link", async () => {
   vi.mocked(generate).mockResolvedValueOnce("http://localhost:9000/generated/t1.html");
   const user = userEvent.setup();
-  render(<Main templateId="t1" />);
+  renderWithQueryClient(<Main templateId="t1" />);
 
   await user.click(screen.getByRole("button", { name: "Generate" }));
 
@@ -148,7 +159,7 @@ test("shows an error when generating fails", async () => {
     response: { data: { error: { code: "EMPTY_TREE", message: "The tree is empty" } } },
   });
   const user = userEvent.setup();
-  render(<Main templateId="t1" />);
+  renderWithQueryClient(<Main templateId="t1" />);
 
   await user.click(screen.getByRole("button", { name: "Generate" }));
 
@@ -162,9 +173,43 @@ test("shows an error when generating fails", async () => {
 
 test("the elements panel shows this template's library", async () => {
   const user = userEvent.setup();
-  render(<Main templateId="t1" />);
+  renderWithQueryClient(<Main templateId="t1" />);
 
   await user.click(screen.getByRole("button", { name: "Elements" }));
 
   await waitFor(() => expect(getAllElements).toHaveBeenCalledWith("t1"));
+});
+
+test("shows the tree the AI assistant changed without reloading the page", async () => {
+  vi.mocked(getTree).mockResolvedValueOnce([
+    { key: "1", title: "root", value: "<p>Old</p>", children: [] },
+  ]);
+  const user = userEvent.setup();
+  renderWithQueryClient(<Main templateId="t1" />);
+  const send = screen.getByRole("button", { name: /Send email/ });
+  await waitFor(() => expect(send).toBeEnabled());
+  // The assistant deleted everything.
+  vi.mocked(getTree).mockResolvedValueOnce([]);
+
+  await user.click(await screen.findByRole("button", { name: "Assistant changed the tree" }));
+
+  await waitFor(() => expect(send).toBeDisabled());
+  expect(getTree).toHaveBeenCalledTimes(2);
+  expect(getAllElements).not.toHaveBeenCalled();
+});
+
+test("reloads the elements panel after the AI assistant changed the elements", async () => {
+  vi.mocked(getAllElements).mockResolvedValueOnce([]);
+  const user = userEvent.setup();
+  renderWithQueryClient(<Main templateId="t1" />);
+  await user.click(screen.getByRole("button", { name: "Elements" }));
+  await waitFor(() => expect(getAllElements).toHaveBeenCalledTimes(1));
+  vi.mocked(getAllElements).mockResolvedValueOnce([
+    { key: "e1", title: "Added by the assistant", value: "<p>Hi</p>" },
+  ]);
+
+  await user.click(await screen.findByRole("button", { name: "Assistant changed the elements" }));
+
+  expect(await screen.findByText("Added by the assistant")).toBeInTheDocument();
+  expect(getTree).toHaveBeenCalledTimes(1);
 });
