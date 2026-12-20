@@ -102,7 +102,8 @@ describe("TemplateTree AddElementForm", () => {
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
     // Type and Element are both required while type is unset, so two messages appear.
-    expect(await screen.findAllByText(/required/i)).toHaveLength(2);
+    // findAllBy resolves at the first message; antd renders the second one a moment later.
+    await waitFor(() => expect(screen.getAllByText(/required/i)).toHaveLength(2));
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

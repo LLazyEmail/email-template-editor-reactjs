@@ -25,7 +25,8 @@ describe("Elements AddElementForm", () => {
 
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
-    expect(await screen.findAllByText(/required/i)).toHaveLength(2);
+    // findAllBy resolves at the first message; antd renders the second one a moment later.
+    await waitFor(() => expect(screen.getAllByText(/required/i)).toHaveLength(2));
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
