@@ -61,6 +61,11 @@ test("renders the editor for the template it was opened with", async () => {
   expect(getTree).toHaveBeenCalledWith("t1");
 });
 
+test("switches to the template's workspace", async () => {
+  const { selectWorkspace } = renderWithQueryClient(<Main templateId="t1" />);
+  await waitFor(() => expect(selectWorkspace).toHaveBeenCalledWith("w2"));
+});
+
 test("says so when the template does not exist", async () => {
   vi.mocked(getTemplate).mockRejectedValueOnce(notFound);
   vi.mocked(getTree).mockRejectedValueOnce(notFound);

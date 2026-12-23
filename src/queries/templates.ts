@@ -9,8 +9,11 @@ import {
 } from "../api/main";
 import { queryKeys } from "./keys";
 
-export const useTemplates = () =>
-  useQuery({ queryKey: queryKeys.templates.all, queryFn: listTemplates });
+export const useTemplates = (workspaceId: string) =>
+  useQuery({
+    queryKey: queryKeys.templates.list(workspaceId),
+    queryFn: () => listTemplates(workspaceId),
+  });
 
 export const useTemplate = (templateId: string) =>
   useQuery({
@@ -18,12 +21,12 @@ export const useTemplate = (templateId: string) =>
     queryFn: () => getTemplate(templateId),
   });
 
-export function useCreateTemplate() {
+export function useCreateTemplate(workspaceId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) => createTemplate({ name }),
+    mutationFn: (name: string) => createTemplate(workspaceId, { name }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.templates.all, exact: true });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.templates.list(workspaceId) });
     },
   });
 }
@@ -51,7 +54,7 @@ export function useDeleteTemplate() {
       ]) {
         queryClient.removeQueries({ queryKey });
       }
-      return queryClient.invalidateQueries({ queryKey: queryKeys.templates.all, exact: true });
+      return queryClient.invalidateQueries({ queryKey: queryKeys.templates.lists });
     },
   });
 }

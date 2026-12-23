@@ -3,8 +3,11 @@ import { getSentEmail, listSentEmails, sendEmail } from "../api/main";
 import type { SendEmail } from "../api/main.types";
 import { queryKeys } from "./keys";
 
-export const useSentEmails = () =>
-  useQuery({ queryKey: queryKeys.sentEmails.all, queryFn: listSentEmails });
+export const useSentEmails = (workspaceId: string) =>
+  useQuery({
+    queryKey: queryKeys.sentEmails.list(workspaceId),
+    queryFn: () => listSentEmails(workspaceId),
+  });
 
 /** One log entry with its HTML. Loads only while `id` is set. An entry never changes once sent. */
 export const useSentEmail = (id: string | null) =>
@@ -20,7 +23,7 @@ export function useSendEmail(templateId: string) {
   return useMutation({
     mutationFn: (data: SendEmail) => sendEmail(templateId, data),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.sentEmails.all, exact: true });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sentEmails.lists });
     },
   });
 }

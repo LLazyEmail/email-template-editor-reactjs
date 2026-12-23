@@ -1,5 +1,4 @@
-import { test, expect } from "@playwright/test";
-import { EDITOR_PATH, mockTemplate } from "./backend";
+import { EDITOR_PATH, mockTemplate, expect, test } from "./backend";
 
 test.beforeEach(async ({ page }) => {
   await mockTemplate(page);

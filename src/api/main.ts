@@ -79,11 +79,13 @@ export const addMember = (workspaceId: string, data: AddMember) =>
 export const removeMember = (workspaceId: string, userId: string) =>
   http.delete(`${workspaceUrl(workspaceId)}/members/${enc(userId)}`).then((res) => res.data);
 
-export const listTemplates = () =>
-  http.get<TemplateSummary[]>(`${API_URL}/templates`).then((res) => res.data);
+export const listTemplates = (workspaceId: string) =>
+  http.get<TemplateSummary[]>(`${workspaceUrl(workspaceId)}/templates`).then((res) => res.data);
 
-export const createTemplate = (data: CreateTemplate) =>
-  http.post<TemplateSummary>(`${API_URL}/templates`, data).then((res) => res.data);
+export const createTemplate = (workspaceId: string, data: CreateTemplate) =>
+  http
+    .post<TemplateSummary>(`${workspaceUrl(workspaceId)}/templates`, data)
+    .then((res) => res.data);
 
 export const getTemplate = (templateId: string) =>
   http.get<TemplateSummary>(templateUrl(templateId)).then((res) => res.data);
@@ -129,8 +131,8 @@ export const sendEmail = (templateId: string, data: SendEmail) =>
   http.post<SentEmailSummary>(`${templateUrl(templateId)}/send`, data).then((res) => res.data);
 
 /** Newest first, without the HTML. */
-export const listSentEmails = () =>
-  http.get<SentEmailSummary[]>(`${API_URL}/sent-emails`).then((res) => res.data);
+export const listSentEmails = (workspaceId: string) =>
+  http.get<SentEmailSummary[]>(`${workspaceUrl(workspaceId)}/sent-emails`).then((res) => res.data);
 
 export const getSentEmail = (id: string) =>
   http.get<SentEmail>(`${API_URL}/sent-emails/${enc(id)}`).then((res) => res.data);

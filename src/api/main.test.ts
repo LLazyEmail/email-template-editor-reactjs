@@ -101,11 +101,11 @@ describe("api client", () => {
   });
 
   it("lists, creates, reads, renames and deletes templates", async () => {
-    await expect(listTemplates()).resolves.toEqual({ ok: "get" });
-    expect(http.get).toHaveBeenCalledWith(`${API_URL}/templates`);
+    await expect(listTemplates("w1")).resolves.toEqual({ ok: "get" });
+    expect(http.get).toHaveBeenCalledWith(`${W1}/templates`);
 
-    await expect(createTemplate({ name: "Weekly" })).resolves.toEqual({ ok: "post" });
-    expect(http.post).toHaveBeenCalledWith(`${API_URL}/templates`, { name: "Weekly" });
+    await expect(createTemplate("w1", { name: "Weekly" })).resolves.toEqual({ ok: "post" });
+    expect(http.post).toHaveBeenCalledWith(`${W1}/templates`, { name: "Weekly" });
 
     await getTemplate("t1");
     expect(http.get).toHaveBeenCalledWith(T1);
@@ -181,8 +181,8 @@ describe("api client", () => {
     await expect(sendEmail("t1", body)).resolves.toEqual({ ok: "post" });
     expect(http.post).toHaveBeenCalledWith(`${T1}/send`, body);
 
-    await listSentEmails();
-    expect(http.get).toHaveBeenCalledWith(`${API_URL}/sent-emails`);
+    await listSentEmails("w1");
+    expect(http.get).toHaveBeenCalledWith(`${W1}/sent-emails`);
 
     await getSentEmail("s 1");
     expect(http.get).toHaveBeenCalledWith(`${API_URL}/sent-emails/s%201`);

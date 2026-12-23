@@ -1,5 +1,5 @@
-import { test, expect, type Request } from "@playwright/test";
-import { EDITOR_PATH, mockTemplate } from "./backend";
+import type { Request } from "@playwright/test";
+import { EDITOR_PATH, mockTemplate, expect, test } from "./backend";
 
 const API_KEY = "test-gemini-key";
 

@@ -1,5 +1,12 @@
-import { test, expect } from "@playwright/test";
-import { API_URL, EDITOR_PATH, TEMPLATE, mockTemplate } from "./backend";
+import {
+  API_URL,
+  WORKSPACE_URL,
+  EDITOR_PATH,
+  TEMPLATE,
+  mockTemplate,
+  expect,
+  test,
+} from "./backend";
 
 const tree = [{ key: "1", title: "root", value: "<h1>Three quick dinners</h1>", children: [] }];
 
@@ -23,7 +30,7 @@ test("sending from the editor logs the email, and the log shows it", async ({ pa
     log.unshift(summary);
     return route.fulfill({ status: 201, json: summary });
   });
-  await page.route(`${API_URL}/sent-emails`, (route) => route.fulfill({ json: log }));
+  await page.route(`${WORKSPACE_URL}/sent-emails`, (route) => route.fulfill({ json: log }));
   await page.route(`${API_URL}/sent-emails/s1`, (route) =>
     route.fulfill({ json: { ...log[0], html: tree[0].value } }),
   );

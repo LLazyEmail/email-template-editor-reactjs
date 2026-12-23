@@ -71,7 +71,7 @@ describe("TemplatesPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create" }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/templates/new-1"));
-    expect(createTemplate).toHaveBeenCalledWith({ name: "Launch" });
+    expect(createTemplate).toHaveBeenCalledWith("w1", { name: "Launch" });
   });
 
   it("requires a name", async () => {

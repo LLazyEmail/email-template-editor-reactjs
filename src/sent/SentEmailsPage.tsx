@@ -18,6 +18,7 @@ import type { SentEmailSummary } from "../api/main.types";
 import EmailFrame from "../editor/Main/Preview/EmailFrame";
 import { useErrorNotification } from "../editor/Main/notifyError";
 import { useSentEmail, useSentEmails } from "../queries/sentEmails";
+import { useCurrentWorkspace } from "../workspaces/WorkspaceContext";
 import "./SentEmailsPage.css";
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString();
@@ -53,9 +54,10 @@ const StatusTag = ({ status }: { status: SentEmailSummary["status"] }) => (
   </Tooltip>
 );
 
-/** The log of sent emails, newest first; a row opens the email as it was sent. */
+/** The current workspace's log of sent emails, newest first; a row opens the email as it was sent. */
 const SentEmailsPage = () => {
-  const emailsQuery = useSentEmails();
+  const { current } = useCurrentWorkspace();
+  const emailsQuery = useSentEmails(current.id);
   /** The email the drawer shows. Its query is keyed by id, so a slower answer for an earlier click never shows. */
   const [openId, setOpenId] = useState<string | null>(null);
   const openedQuery = useSentEmail(openId);

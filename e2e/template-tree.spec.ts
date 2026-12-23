@@ -1,5 +1,5 @@
-import { test, expect, type Locator } from "@playwright/test";
-import { EDITOR_PATH, mockTemplate } from "./backend";
+import type { Locator } from "@playwright/test";
+import { EDITOR_PATH, mockTemplate, expect, test } from "./backend";
 
 const tree = [
   { title: "root", key: "1", value: "<html><body>{{content}}</body></html>", children: [] },

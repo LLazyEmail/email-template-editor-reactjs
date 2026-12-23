@@ -1,12 +1,11 @@
-import { test, expect } from "@playwright/test";
-import { API_URL, TEMPLATE, mockTemplate } from "./backend";
+import { API_URL, WORKSPACE_URL, TEMPLATE, mockTemplate, expect, test } from "./backend";
 
 test("the home page lists the templates, and a new template opens in the editor", async ({
   page,
 }) => {
   const created = { ...TEMPLATE, id: "t2", name: "Launch" };
   let createBody: unknown = null;
-  await page.route(`${API_URL}/templates`, (route) => {
+  await page.route(`${WORKSPACE_URL}/templates`, (route) => {
     if (route.request().method() === "POST") {
       createBody = route.request().postDataJSON();
       return route.fulfill({ status: 201, json: created });

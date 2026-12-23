@@ -33,13 +33,13 @@ describe("LoginPage", () => {
   it("signs in, drops the previous user's data and goes to the next page", async () => {
     vi.mocked(login).mockResolvedValue(ada);
     const { queryClient } = renderWithQueryClient(<LoginPage nextPath="/templates/t1" />);
-    queryClient.setQueryData(queryKeys.templates.all, []);
+    queryClient.setQueryData(queryKeys.templates.list("w1"), []);
 
     await submit("ada@example.com", "correct horse");
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/templates/t1"));
     expect(login).toHaveBeenCalledWith({ email: "ada@example.com", password: "correct horse" });
-    expect(queryClient.getQueryData(queryKeys.templates.all)).toBeUndefined();
+    expect(queryClient.getQueryData(queryKeys.templates.list("w1"))).toBeUndefined();
   });
 
   it("shows why signing in failed and stays", async () => {

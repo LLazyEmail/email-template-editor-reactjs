@@ -2,7 +2,7 @@
 
 import { ArrowLeftOutlined, SendOutlined } from "@ant-design/icons";
 import { Button, Collapse, Modal, Result, Skeleton, Typography, notification } from "antd";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import { SaveTree } from "../../api/main.types";
 import { invalidateElements, invalidateTree } from "../../queries/invalidate";
 import { useGenerate, useTemplate } from "../../queries/templates";
 import { useSaveTree, useTree } from "../../queries/tree";
+import { useCurrentWorkspace } from "../../workspaces/WorkspaceContext";
 import TemplateTree from "./TemplateTree/TemplateTree";
 import AddRootElementForm from "./AddRootElementForm/AddRootElementForm";
 import Elements from "./Elements/Elements";
@@ -45,6 +46,13 @@ const Main = ({ templateId }: MainProps) => {
 
   const template = templateQuery.data;
   const templateTree = treeQuery.data ?? [];
+
+  // A link can open a template of another workspace than the current one: switch to it.
+  const { select: selectWorkspace } = useCurrentWorkspace();
+  const workspaceId = template?.workspaceId;
+  useEffect(() => {
+    if (workspaceId) selectWorkspace(workspaceId);
+  }, [workspaceId, selectWorkspace]);
 
   /** A 404 means the template does not exist (any more): the page says so instead of a toast. */
   const notFound = isNotFound(templateQuery.error) || isNotFound(treeQuery.error);

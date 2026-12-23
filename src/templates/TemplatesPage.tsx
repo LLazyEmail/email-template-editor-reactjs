@@ -14,19 +14,21 @@ import {
   useRenameTemplate,
   useTemplates,
 } from "../queries/templates";
+import { useCurrentWorkspace } from "../workspaces/WorkspaceContext";
 import TemplateNameModal from "./TemplateNameModal";
 
 export const templatePath = (id: string) => `/templates/${encodeURIComponent(id)}`;
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString();
 
-/** The list of templates: open one in the editor, create, rename or delete. */
+/** The current workspace's templates: open one in the editor, create, rename or delete. */
 const TemplatesPage = () => {
   const router = useRouter();
+  const { current } = useCurrentWorkspace();
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<TemplateSummary | null>(null);
-  const templatesQuery = useTemplates();
-  const createMutation = useCreateTemplate();
+  const templatesQuery = useTemplates(current.id);
+  const createMutation = useCreateTemplate(current.id);
   const renameMutation = useRenameTemplate();
   const deleteMutation = useDeleteTemplate();
   useErrorNotification(templatesQuery.error, "Could not load the templates");
