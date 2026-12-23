@@ -1,0 +1,6 @@
+/* The input's own error message goes below it; no extra space otherwise. */
+.workspace-add-email.ant-form-item {
+  flex: 1 1 auto;
+  max-width: 360px;
+  margin-bottom: 0;
+}
