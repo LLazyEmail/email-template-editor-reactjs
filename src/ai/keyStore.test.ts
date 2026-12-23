@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { clearApiKey, loadAiSettings, loadApiKey, saveAiSettings, saveApiKey } from "./keyStore";
+import {
+  clearAllApiKeys,
+  clearApiKey,
+  loadAiSettings,
+  loadApiKey,
+  saveAiSettings,
+  saveApiKey,
+} from "./keyStore";
 
 afterEach(() => {
   clearApiKey("google");
@@ -52,5 +59,15 @@ describe("keyStore", () => {
   it("ignores corrupted settings", () => {
     window.localStorage.setItem("llazyemail.ai.settings", "{not json");
     expect(loadAiSettings()).toEqual({});
+  });
+
+  it("clears the keys of all providers from everywhere", () => {
+    saveApiKey("google", "k1", "memory");
+    saveApiKey("openai", "k2", "session");
+    saveApiKey("anthropic", "k3", "local");
+    clearAllApiKeys();
+    for (const provider of ["google", "openai", "anthropic"] as const) {
+      expect(loadApiKey(provider)).toBeNull();
+    }
   });
 });
