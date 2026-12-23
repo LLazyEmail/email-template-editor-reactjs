@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { queryKeys } from "./keys";
 import { createQueryClient, shouldRetry } from "./queryClient";
 
 const httpError = (status: number) => ({ response: { status } });
@@ -21,5 +22,38 @@ describe("createQueryClient", () => {
     const { queries } = createQueryClient().getDefaultOptions();
     expect(queries?.refetchOnWindowFocus).toBe(false);
     expect(queries?.retry).toBe(shouldRetry);
+  });
+
+  it("signs the user out when any query or mutation is answered with 401", async () => {
+    const queryClient = createQueryClient();
+    const signedOut = () => queryClient.getQueryData(queryKeys.me) === null;
+    const fail = () => Promise.reject(httpError(401));
+
+    queryClient.setQueryData(queryKeys.me, { id: "u1" });
+    await queryClient.fetchQuery({ queryKey: queryKeys.tree("t1"), queryFn: fail }).catch(() => {});
+    expect(signedOut()).toBe(true);
+
+    queryClient.setQueryData(queryKeys.me, { id: "u1" });
+    await queryClient
+      .getMutationCache()
+      .build(queryClient, { mutationFn: fail })
+      .execute(undefined)
+      .catch(() => {});
+    expect(signedOut()).toBe(true);
+  });
+
+  it("reloads the workspaces when one of them is gone, but not for a missing template", async () => {
+    const queryClient = createQueryClient();
+    queryClient.setQueryData(queryKeys.workspaces, []);
+    const load = (queryKey: readonly unknown[]) =>
+      queryClient
+        .fetchQuery({ queryKey, queryFn: () => Promise.reject(httpError(404)) })
+        .catch(() => {});
+    const stale = () => queryClient.getQueryState(queryKeys.workspaces)?.isInvalidated;
+
+    await load(queryKeys.templates.detail("t1"));
+    expect(stale()).toBe(false);
+    await load(queryKeys.templates.list("w1"));
+    expect(stale()).toBe(true);
   });
 });

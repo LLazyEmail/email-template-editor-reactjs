@@ -61,7 +61,14 @@ export default defineConfig([
     },
   },
   {
-    files: ["src/editor/**", "src/templates/**", "src/sent/**", "src/shell/**"],
+    files: [
+      "src/auth/**",
+      "src/editor/**",
+      "src/sent/**",
+      "src/shell/**",
+      "src/templates/**",
+      "src/workspaces/**",
+    ],
     // Tests import src/api/main to mock it.
     ignores: ["**/*.test.*"],
     rules: {

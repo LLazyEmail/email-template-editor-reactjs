@@ -108,13 +108,17 @@ The pages, the tree, the Elements library and the modals follow the theme too.
 
 ## How it works
 
-The app has three pages, reachable from the sidebar:
+The main pages:
 
-| Page              | What it does                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------- |
-| `/templates`      | All templates: create, rename, delete, or open one in the editor. `/` redirects here.                   |
-| `/templates/[id]` | The editor for one template: preview, AI assistant, tree and elements, **Generate** and **Send email**. |
-| `/sent`           | The log of sent emails, newest first, filterable by template; a row opens the email as it was sent.     |
+| Page                  | What it does                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| `/templates`          | All templates: create, rename, delete, or open one in the editor. `/` redirects here.                   |
+| `/templates/[id]`     | The editor for one template: preview, AI assistant, tree and elements, **Generate** and **Send email**. |
+| `/workspace`          | The people in the current workspace. Its admin adds and removes them, renames or deletes the workspace. |
+| `/login`, `/register` | Sign in or create an account. All other pages need it.                                                  |
+| `/sent`               | The log of sent emails, newest first, filterable by template; a row opens the email as it was sent.     |
+
+Templates and sent emails belong to a **workspace**. Whoever creates a workspace is its admin and can add people who have an account, by email address. Members can create, edit, delete and send templates; people outside the workspace cannot see them. The menu in the header switches between workspaces. The link from **Generate** is public: anyone who has it can open that email.
 
 Each template has its own tree and its own elements library. **Send email** does not deliver anything yet: the backend renders the template and records it (recipients, subject, HTML) in the sent emails log.
 
@@ -163,6 +167,7 @@ sequenceDiagram
 - AI assistant that edits the template on request (Gemini, OpenAI or Anthropic, with your own API key)
 - Build an issue from pasted text: the assistant lays the content out in blocks from your element library
 - Ant Design UI
+- Accounts (email and password) and workspaces to share templates with a team
 - Talks to a separate backend (default `http://localhost:9000`, override with `NEXT_PUBLIC_API_URL`)
 
 ## Architecture
@@ -198,7 +203,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) (it redirects to the templates list).
 
-The frontend expects a backend on port **9000**. Override the base URL with `NEXT_PUBLIC_API_URL`.
+The frontend expects a backend on port **9000**. Open the app at `http://localhost:3000` (not `127.0.0.1`), or signing in does not work: the session cookie belongs to `localhost`. Override the base URL with `NEXT_PUBLIC_API_URL`.
 
 ### Scripts
 
@@ -231,13 +236,15 @@ The assistant sits on the left of the editor, next to the preview. Open **Settin
 ## Project layout
 
 ```
-app/                    Next.js App Router (layout; /templates, /templates/[id], /sent)
+app/                    Next.js App Router (layout; /templates, /templates/[id], /sent, /workspace, /login, /register)
 src/
   api/                  Axios client and types
   ai/                   AI assistant: providers, tools, agent loop, key storage
   editor/Main/           Editor UI (tree, elements, forms, AI chat, send dialog)
   templates/            Templates list page
   sent/                 Sent emails log page
+  auth/                 Sign-in and sign-up pages
+  workspaces/           Current workspace, switcher, members page
   shell/                Sidebar, header and theme
   types/                Shared types
 AGENTS.md               Guide for AI coding agents

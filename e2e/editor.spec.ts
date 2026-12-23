@@ -1,5 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
-import { EDITOR_PATH, mockTemplate } from "./backend";
+import type { Page } from "@playwright/test";
+import { EDITOR_PATH, mockTemplate, expect, test } from "./backend";
 
 /** A click before React hydrates is lost. The chat input renders on the client only. */
 const waitForHydration = (page: Page) => expect(page.getByLabel("Message")).toBeVisible();

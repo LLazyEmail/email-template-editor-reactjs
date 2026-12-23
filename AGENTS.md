@@ -32,6 +32,8 @@ app/                          # Next.js App Router entry
   templates/page.tsx          # /templates → <TemplatesPage /> (list of templates)
   templates/[id]/page.tsx     # /templates/[id] → <Main templateId={id} /> (the editor)
   sent/page.tsx               # /sent → <SentEmailsPage /> (log of sent emails)
+  workspace/page.tsx          # /workspace → <WorkspacePage /> (members; rename, delete, leave)
+  login/, register/           # /login, /register → sign in, create an account (the only pages without a session)
 proxy.ts                      # Per-request nonce Content-Security-Policy + color-scheme client hint (Next 16 "proxy", formerly middleware)
 
 
@@ -56,13 +58,15 @@ src/
   templates/                  # Templates list page: create, rename, delete, open in the editor
   sent/                       # Sent emails log page with a drawer that shows the sent HTML
   security/                   # Content-Security-Policy builder
-  shell/                      # App frame: sidebar navigation, header with the System/Light/Dark theme menu (cookie + OS hint, read in app/layout.tsx), QueryProvider
+  auth/                       # Sign-in and sign-up pages, AuthGate (redirects to /login), safeNextPath, signOut
+  workspaces/                 # Current workspace (WorkspaceProvider, useCurrentWorkspace), switcher, members page
+  shell/                      # App frame: sidebar navigation, header with the workspace, theme and account menus (theme: System/Light/Dark, cookie + OS hint, read in app/layout.tsx), QueryProvider
   test/                       # Test helpers: renderWithQueryClient
   types/                      # Shared types (e.g. TemplateTree)
   index.css                   # Global styles
   setupTests.ts               # Vitest setup (jest-dom, matchMedia/ResizeObserver polyfills)
 e2e/                          # Playwright specs (backend and AI providers are mocked with page.route)
-  backend.ts                  # Backend origin, the sample template t1 and mockTemplate(); mock backend URLs in full
+  backend.ts                  # Backend origin, a signed-in `test` to use instead of Playwright's, the sample template t1 and mockTemplate(); mock backend URLs in full
 public/                       # favicon.ico, robots.txt
 
 .claude/skills/               # Claude skills: best practices, testing, deployment, editor conventions, run-app
@@ -87,11 +91,11 @@ tsconfig.json                 # Paths: @/* → ./src/*
 
 - Anything that uses hooks, Ant Design, `window`, or browser APIs must be a **client component**.
 - Add `"use client";` at the top of the file.
-- Currently marked client: `Main.tsx`, `Elements.tsx`, `TemplateTree.tsx`, `Preview.tsx`, `Preview/EmailFrame.tsx`, `SendEmailModal/SendEmailModal.tsx`, `Chat/ChatPanel.tsx`, `Chat/AiSettingsModal.tsx`, `src/templates/TemplatesPage.tsx`, `src/templates/TemplateNameModal.tsx`, `src/sent/SentEmailsPage.tsx`, `src/shell/AppShell.tsx`, `src/shell/QueryProvider.tsx`.
+- Currently marked client: `Main.tsx`, `Elements.tsx`, `TemplateTree.tsx`, `Preview.tsx`, `Preview/EmailFrame.tsx`, `SendEmailModal/SendEmailModal.tsx`, `Chat/ChatPanel.tsx`, `Chat/AiSettingsModal.tsx`, `src/templates/TemplatesPage.tsx`, `src/templates/TemplateNameModal.tsx`, `src/sent/SentEmailsPage.tsx`, the components in `src/auth/` and `src/workspaces/`, `src/shell/AppShell.tsx`, `src/shell/UserMenu.tsx`, `src/shell/LoadState.tsx`, `src/shell/QueryProvider.tsx`.
 - Routes (`app/`) stay server components that render one client page component. Dynamic `params` are a Promise in Next 16: `const { id } = await params`.
 - Theme: colors come from antd tokens (`var(--ant-…)` in CSS, `theme.useToken()` in TSX) so they follow the dark theme; do not hard-code light colors.
 - Pages are rendered per request (`export const dynamic = "force-dynamic"` in `app/layout.tsx`) because the CSP nonce changes on every request. Do not switch to static export (`output: "export"`).
-- New interactive UI under `src/editor/Main/**`, `src/templates/` and `src/sent/` should also be client components.
+- New interactive UI under `src/editor/Main/**`, `src/templates/`, `src/sent/`, `src/auth/` and `src/workspaces/` should also be client components.
 
 ### API client (`src/api/main.ts`)
 
@@ -101,11 +105,21 @@ tsconfig.json                 # Paths: @/* → ./src/*
 - Do not import this module from pure server components without care.
 - Do not call `axios` directly from UI components.
 
+### Accounts and workspaces
+
+- The backend decides who may do what; it checks every request. `AuthGate` and hidden buttons are only convenience, never the protection.
+- The session is an `HttpOnly` cookie that the code cannot read. Every call must go through the axios instance in `src/api/main.ts` (`withCredentials`). Who is signed in: `useCurrentUser()` (null = nobody). Any 401 sets it to null (`src/queries/queryClient.ts`), and `AuthGate` then opens `/login?next=…`.
+- Pages inside the shell always have a user and a workspace: `useCurrentWorkspace().current`. Lists (templates, sent emails, members) are loaded per workspace; a template or sent email by its id alone. Opening a template of another workspace switches to it.
+- Roles: `admin` (created the workspace) manages members and the workspace; `member` works with the templates. Someone outside gets 404.
+- `next` in the URL is untrusted: pass it through `safeNextPath()`.
+- Anything personal kept in the browser must be removed in `src/auth/signOut.ts`, as the AI keys are.
+- Open `http://localhost:3000` in development, not `127.0.0.1`: the cookie belongs to `localhost`.
+
 ### Data in components (`src/queries/`)
 
-- Components load and change data **only through the React Query hooks in `src/queries/`**, never by importing `src/api/main` (ESLint enforces it in `src/editor`, `src/templates`, `src/sent`, `src/shell`; tests may import it to mock it). No `useEffect` + `useState` copies of server data.
+- Components load and change data **only through the React Query hooks in `src/queries/`**, never by importing `src/api/main` (ESLint enforces it in `src/editor`, `src/templates`, `src/sent`, `src/shell`, `src/auth`, `src/workspaces`; tests may import it to mock it). No `useEffect` + `useState` copies of server data.
 - Hooks wrap the functions of `src/api/main.ts`; axios stays in `src/api/`. `src/queries/` may use React but not antd or editor UI.
-- Keys come from `src/queries/keys.ts`. Each mutation invalidates what it changed: tree or elements → `tree(id)` / `elements(id)` + the templates list (its `updatedAt`); template create/rename/delete → the templates list; send → the sent-emails log.
+- Keys come from `src/queries/keys.ts`. Each mutation invalidates what it changed: tree or elements → `tree(id)` / `elements(id)` + the templates list (its `updatedAt`); template create/rename/delete → the templates list; send → the sent-emails logs. Signing in or out drops the whole cache.
 - The `QueryClient` is created in `src/shell/QueryProvider.tsx` (inside `AppShell`): one retry for network errors and 5xx, none for 4xx, no refetch on window focus. In `npm run dev` it also renders the TanStack Query Devtools (the button above Next's dev indicator, bottom-right).
 - The AI tools (`src/ai/tools.ts`) call `src/api/main.ts` directly; `Main.tsx` invalidates what they report in `onAssistantChange`.
 
@@ -121,7 +135,7 @@ tsconfig.json                 # Paths: @/* → ./src/*
 - Config: `vitest.config.mts`.
 - Setup: `src/setupTests.ts` (jest-dom matchers + cleanup).
 - Mock API calls with `vi.mock("@/api/main", …)` so tests do not hit the network.
-- Render components that use `src/queries` hooks with `renderWithQueryClient` (`src/test/renderWithQueryClient.tsx`): a fresh cache per test, no retries.
+- Render components that use `src/queries` hooks with `renderWithQueryClient` (`src/test/renderWithQueryClient.tsx`): a fresh cache per test, no retries, and `TEST_WORKSPACE` as the current workspace.
 - Tests live next to the code (`*.test.ts(x)`). Example: `src/editor/Main/Main.test.tsx`.
 - E2E: Playwright specs in `e2e/` (`npm run test:e2e`).
 
@@ -172,7 +186,7 @@ tsconfig.json                 # Paths: @/* → ./src/*
 
 1. Get the backend's current contract and regenerate the types: `npm run api:sync` (`OPENAPI_URL=http://localhost:9000/openapi.json npm run api:sync` for a local backend or an unmerged backend branch). Commit both `src/api/openapi.json` and `src/api/openapi.types.ts`; a test fails if they disagree.
 2. Update the function in `src/api/main.ts`; add or adjust an alias in `src/api/main.types.ts` if a new schema is needed.
-3. Run `npm run typecheck`: callers that no longer match the contract fail here. Fix them in `Main.tsx`, `Elements.tsx`, `TemplateTree.tsx`, `SendEmailModal.tsx`, `src/templates/`, `src/sent/` or `src/ai/tools.ts`.
+3. Run `npm run typecheck`: callers that no longer match the contract fail here. Fix them in `Main.tsx`, `Elements.tsx`, `TemplateTree.tsx`, `SendEmailModal.tsx`, `src/templates/`, `src/sent/`, `src/auth/`, `src/workspaces/` or `src/ai/tools.ts`.
 4. Keep the mock in tests in sync.
 
 ### Run locally
@@ -223,13 +237,15 @@ docker run -p 3000:3000 email-template-editor
 ## Related
 
 - Backend is a separate service (not in this repo): [email-template-editor-nodejs](https://github.com/LLazyEmail/email-template-editor-nodejs). Frontend expects its REST API:
-  - Templates: `GET /templates`, `POST /templates` `{ name }`, `GET /templates/:templateId`, `PATCH /templates/:templateId` `{ name }`, `DELETE /templates/:templateId`
+  - Accounts: `POST /auth/register` `{ email, name, password }`, `POST /auth/login` `{ email, password }`, `POST /auth/logout`, `GET /auth/me`. Everything below needs the session cookie, else `401 UNAUTHORIZED`.
+  - Workspaces: `GET /workspaces`, `POST /workspaces` `{ name }`, `PATCH` / `DELETE /workspaces/:workspaceId` (admin), `GET …/members`, `POST …/members` `{ email }` (admin), `DELETE …/members/:userId` (admin, or yourself)
+  - Templates: `GET` / `POST /workspaces/:workspaceId/templates` `{ name }`, `GET /templates/:templateId`, `PATCH /templates/:templateId` `{ name }`, `DELETE /templates/:templateId`
   - Tree (per template): `GET /templates/:templateId/tree`, `PUT …/tree`, `POST …/tree/nodes`, `PATCH …/tree/nodes/:key`, `DELETE …/tree/nodes/:key`
   - Elements (per template): `GET /templates/:templateId/elements`, `POST …/elements`, `PATCH …/elements/:key`, `DELETE …/elements/:key`
   - `POST /templates/:templateId/generate` → `{ url }`
   - `POST /templates/:templateId/send` `{ to, subject }` → the log entry. Delivery is not configured: the email is only logged (`status: "logged"`); an empty tree is `422 TREE_EMPTY`.
-  - Sent emails: `GET /sent-emails` (newest first, no HTML), `GET /sent-emails/:id` (with the HTML snapshot)
-  - Template ids and keys in paths are URL-encoded. An unknown template is `404 NOT_FOUND`. Errors are `{ error: { code, message, details?, requestId } }`.
+  - Sent emails: `GET /workspaces/:workspaceId/sent-emails` (newest first, no HTML), `GET /sent-emails/:id` (with the HTML snapshot)
+  - Template ids and keys in paths are URL-encoded. An unknown template, or one of a workspace the user is not in, is `404 NOT_FOUND`. The link from `generate` works without signing in. Errors are `{ error: { code, message, details?, requestId } }`.
   - **Contract:** the backend's [`openapi.json`](https://github.com/LLazyEmail/email-template-editor-nodejs/blob/main/openapi.json) (OpenAPI 3.1, also served at `GET http://localhost:9000/openapi.json`) is the source of truth. The frontend keeps a copy in `src/api/openapi.json` and generates its types from it (see "Change an API call").
 - Product description, charts, and screenshots: `README.md`.
 

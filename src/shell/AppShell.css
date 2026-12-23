@@ -20,6 +20,36 @@
   border-bottom: 1px solid var(--ant-color-split, rgba(5, 5, 5, 0.06));
 }
 
+/* The workspace menu on the left pushes the other buttons to the right. */
+.app-workspace.ant-btn {
+  min-width: 0;
+  margin-inline-end: auto;
+  font-weight: 600;
+}
+
+.app-workspace-name,
+.app-user-name {
+  overflow: hidden;
+  max-width: 240px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-user.ant-btn {
+  flex: none;
+}
+
+/* Narrow screens keep the user icon only; the button's label still names the user. */
+@media (max-width: 575px) {
+  .app-user-name {
+    display: none;
+  }
+}
+
+.app-loading {
+  padding-top: 30vh;
+}
+
 /* Doubled classes beat antd's own rules: the divider runs the full height of the sider,
    not just along the menu. */
 .app-sider.ant-layout-sider {

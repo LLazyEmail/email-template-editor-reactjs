@@ -16,12 +16,13 @@ Axios client (src/api/main.ts)
 Backend API (port 9000 by default)  ←  separate service
 ```
 
-The app has three pages inside the shell (`src/shell/AppShell.tsx`: sidebar with **Templates** and **Sent emails**, the current one highlighted from the path):
+Signed-in users see the pages below inside the shell (`src/shell/AppShell.tsx`: sidebar with **Templates**, **Sent emails** and **Workspace**, the current one highlighted from the path; header with the workspace, theme and account menus). The shell renders them only after `AuthGate` has a user and `WorkspaceProvider` a current workspace; until then it shows a spinner, the sign-in page or "Create your first workspace". `/login` and `/register` (`src/auth/`) get a plain frame.
 
 - Root layout loads Ant Design reset CSS and global styles. `/` redirects to `/templates`.
 - `/templates` (`src/templates/TemplatesPage.tsx`): table of templates; create (then open), rename, delete.
 - `/templates/[id]` (`app/templates/[id]/page.tsx` → `<Main templateId={id} />`): the editor for one template. `Main` loads the template (name in the heading; a 404 shows "Template not found") and its tree, shows the action buttons, and embeds the preview, the tree, the elements list and the chat. The route renders `Main` with `key={id}`, so opening another template starts from a clean state.
 - `/sent` (`src/sent/SentEmailsPage.tsx`): log of sent emails; a row opens a drawer with the email's HTML in `EmailFrame`.
+- `/workspace` (`src/workspaces/WorkspacePage.tsx`): members. The admin adds people by email, removes them, renames or deletes the workspace; a member can leave.
 
 Every template has its own tree and its own element library. Node and element keys are unique within a template only.
 
@@ -31,52 +32,56 @@ All tree, element, generate and send calls take the template id first; their URL
 
 Components never call `src/api/main.ts` themselves: they use the hooks in `src/queries/` (named in brackets below), which call it and cache the answers by key (`src/queries/keys.ts`). Components that show the same data share one request: `Main` (preview) and `TemplateTree` both read `useTree(templateId)`; the Elements panel and the tree's element picker both read `useElements(templateId)`. After a successful change, the mutation invalidates the keys it touched, and every component showing that data reloads. There are no `refresh` callbacks between components.
 
-1. **Templates:** `TemplatesPage` → `listTemplates` / `createTemplate` / `renameTemplate` / `deleteTemplate` (`GET` / `POST /templates`, `PATCH` / `DELETE /templates/:templateId`) [`useTemplates`, `useCreateTemplate`, `useRenameTemplate`, `useDeleteTemplate`]. `Main` reads the name with `getTemplate(templateId)` [`useTemplate`].
-2. **Load tree:** `Main` and `TemplateTree` → `getTree(templateId)` → `GET T/tree` [`useTree`].
-3. **Add root:** User submits `AddRootElementForm` → `saveTree(templateId, { treeData })` → `PUT T/tree` [`useSaveTree`].
-4. **Edit tree nodes:** Context menu in `TemplateTree` → `updateTreeNode` / `addTreeNode` / `deleteTreeNode` (`PATCH` / `POST` / `DELETE` under `T/tree/nodes`) [`useUpdateTreeNode`, `useAddTreeNode`, `useDeleteTreeNode`].
-5. **Manage elements:** `Elements` list → `getAllElements` / `addElement` / `updateElement` / `deleteElement` (REST under `T/elements`) [`useElements`, `useAddElement`, `useUpdateElement`, `useDeleteElement`].
-6. **Generate:** Button calls `generate(templateId)` → `POST T/generate` → `{ url }`; `generate()` resolves to the link that can be opened [`useGenerate`].
-7. **Send:** "Send email" opens `SendEmailModal` → `sendEmail(templateId, { to, subject })` → `POST T/send` [`useSendEmail`, which marks the sent-emails log stale]. Delivery is not configured yet: the backend renders the tree and only records it in the log (`status: "logged"`).
-8. **Sent emails:** `SentEmailsPage` → `listSentEmails()` (`GET /sent-emails`, no HTML) and `getSentEmail(id)` (`GET /sent-emails/:id`, with the HTML snapshot) when a row is opened [`useSentEmails`, `useSentEmail`; a sent email never changes, so it is cached for good]. The template filter works on the client.
-9. **AI assistant:** its tools (`src/ai/tools.ts`) call `src/api/main.ts` directly and report `"tree"` or `"elements"`; `onAssistantChange` in `Main` invalidates that key, so the preview, tree and elements update without a reload.
+1. **Sign in:** `LoginPage` / `RegisterPage` → `login` / `register` (`POST /auth/…`, which set the session cookie) [`useLogin`, `useRegister`]. `getCurrentUser` (`GET /auth/me`) tells who is signed in [`useCurrentUser`]. `signOut()` ends the session and removes the saved AI keys [`useLogout`].
+2. **Workspaces:** `WorkspaceProvider` → `listWorkspaces` [`useWorkspaces`]; the selection is kept in `localStorage`. `WorkspacePage` → `listMembers`, `addMember`, `removeMember`, `renameWorkspace`, `deleteWorkspace` [hooks in `src/queries/workspaces.ts`]. A 404 for something loaded by workspace id reloads the workspaces: the user was removed from it.
+3. **Templates:** `TemplatesPage` → `listTemplates` / `createTemplate` / `renameTemplate` / `deleteTemplate` (`GET` / `POST /workspaces/:workspaceId/templates`, `PATCH` / `DELETE /templates/:templateId`) [`useTemplates`, `useCreateTemplate`, `useRenameTemplate`, `useDeleteTemplate`]. `Main` reads the name with `getTemplate(templateId)` [`useTemplate`].
+4. **Load tree:** `Main` and `TemplateTree` → `getTree(templateId)` → `GET T/tree` [`useTree`].
+5. **Add root:** User submits `AddRootElementForm` → `saveTree(templateId, { treeData })` → `PUT T/tree` [`useSaveTree`].
+6. **Edit tree nodes:** Context menu in `TemplateTree` → `updateTreeNode` / `addTreeNode` / `deleteTreeNode` (`PATCH` / `POST` / `DELETE` under `T/tree/nodes`) [`useUpdateTreeNode`, `useAddTreeNode`, `useDeleteTreeNode`].
+7. **Manage elements:** `Elements` list → `getAllElements` / `addElement` / `updateElement` / `deleteElement` (REST under `T/elements`) [`useElements`, `useAddElement`, `useUpdateElement`, `useDeleteElement`].
+8. **Generate:** Button calls `generate(templateId)` → `POST T/generate` → `{ url }`; `generate()` resolves to the link that can be opened [`useGenerate`].
+9. **Send:** "Send email" opens `SendEmailModal` → `sendEmail(templateId, { to, subject })` → `POST T/send` [`useSendEmail`, which marks the sent-emails log stale]. Delivery is not configured yet: the backend renders the tree and only records it in the log (`status: "logged"`).
+10. **Sent emails:** `SentEmailsPage` → `listSentEmails(workspaceId)` (`GET /workspaces/:workspaceId/sent-emails`, no HTML) and `getSentEmail(id)` (`GET /sent-emails/:id`, with the HTML snapshot) when a row is opened [`useSentEmails`, `useSentEmail`; a sent email never changes, so it is cached for good]. The template filter works on the client.
+11. **AI assistant:** its tools (`src/ai/tools.ts`) call `src/api/main.ts` directly and report `"tree"` or `"elements"`; `onAssistantChange` in `Main` invalidates that key, so the preview, tree and elements update without a reload.
 
 The backend's request and response shapes are described in its [`openapi.json`](https://github.com/LLazyEmail/email-template-editor-nodejs/blob/main/openapi.json) (served at `GET /openapi.json`). It is generated from the backend's validation schemas, so trust it over this document. The frontend keeps a copy in `src/api/openapi.json` and generates `src/api/openapi.types.ts` from it, both with `npm run api:sync`; `src/api/main.types.ts` only names those generated types.
 
 ## File responsibilities
 
-| File                                                        | Role                                                                                          |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `app/layout.tsx`                                            | HTML shell, metadata, global CSS imports; `dynamic = "force-dynamic"` (per-request CSP nonce) |
-| `app/page.tsx`                                              | Redirects to `/templates`                                                                     |
-| `app/templates/page.tsx`, `app/sent/page.tsx`               | Render `TemplatesPage` and `SentEmailsPage`                                                   |
-| `app/templates/[id]/page.tsx`                               | Awaits `params` (a Promise in Next 16) and renders `<Main key={id} templateId={id} />`        |
-| `src/templates/TemplatesPage.tsx`                           | Templates table: open, create (`TemplateNameModal`), rename, delete                           |
-| `src/sent/SentEmailsPage.tsx`                               | Sent emails table with a client-side template filter and a drawer that shows the email        |
-| `proxy.ts`                                                  | Sets a per-request nonce Content-Security-Policy (Next 16 "proxy", formerly middleware)       |
-| `src/editor/Main/Main.tsx`                                  | Editor for one template: heading, actions, "not found" state; lazy-loads the chat             |
-| `src/editor/Main/SendEmailModal/SendEmailModal.tsx`         | Recipients (tags) and subject; sends and links the success message to `/sent`                 |
-| `src/editor/Main/TemplateTree/TemplateTree.tsx`             | Tree UI + add/edit/delete node modals                                                         |
-| `src/editor/Main/TemplateTree/nodeBuilders.ts`              | Node construction shared by the tree UI and the AI tools                                      |
-| `src/editor/Main/Elements/Elements.tsx`                     | Element library UI                                                                            |
-| `src/editor/Main/AddRootElementForm/AddRootElementForm.tsx` | Form that creates the root node                                                               |
-| `src/editor/Main/Preview/Preview.tsx`                       | Live email preview of the current tree                                                        |
-| `src/editor/Main/Preview/EmailFrame.tsx`                    | The sandboxed iframe for email HTML, shared by the preview and the sent emails drawer         |
-| `src/editor/Main/Preview/renderTemplate.ts`                 | Client-side renderer of the tree into email HTML                                              |
-| `src/editor/Main/Chat/`                                     | AI assistant panel and settings (see below)                                                   |
-| `src/api/main.ts`                                           | All HTTP calls                                                                                |
-| `src/queries/`                                              | React Query hooks over `src/api/main.ts`; `keys.ts`, `invalidate.ts`, `queryClient.ts`        |
-| `src/shell/QueryProvider.tsx`                               | Creates the `QueryClient` (inside `AppShell`)                                                 |
-| `src/api/main.types.ts`                                     | Request/response types: aliases over the generated `openapi.types.ts`                         |
-| `src/api/openapi.json`, `src/api/openapi.types.ts`          | Copy of the backend contract and the types generated from it (do not edit the `.ts` by hand)  |
-| `src/api/apiUrl.ts`                                         | Backend URL resolution, shared with the CSP                                                   |
-| `src/api/errors.ts`                                         | `errorMessage()`: the backend's message or the plain one; `isNotFound()`: a 404 response      |
-| `src/editor/Main/notifyError.ts`                            | `notifyError`: `.catch` handler for a failed call; `useErrorNotification`: same for a query   |
-| `src/security/contentSecurityPolicy.ts`                     | CSP builder: every external origin the page calls must be listed here                         |
-| `src/types/index.ts`                                        | `TemplateTree` type                                                                           |
-| `e2e/`                                                      | Playwright specs; backend and AI providers are mocked with `page.route`                       |
-| `AGENTS.md`                                                 | Agent entry point                                                                             |
-| `.claude/skills/`, `.claude/agents/`                        | Claude skills and subagents (see below)                                                       |
+| File                                                        | Role                                                                                                       |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `app/layout.tsx`                                            | HTML shell, metadata, global CSS imports; `dynamic = "force-dynamic"` (per-request CSP nonce)              |
+| `app/page.tsx`                                              | Redirects to `/templates`                                                                                  |
+| `app/templates/page.tsx`, `app/sent/page.tsx`               | Render `TemplatesPage` and `SentEmailsPage`                                                                |
+| `app/templates/[id]/page.tsx`                               | Awaits `params` (a Promise in Next 16) and renders `<Main key={id} templateId={id} />`                     |
+| `src/templates/TemplatesPage.tsx`                           | Templates table: open, create (`TemplateNameModal`), rename, delete                                        |
+| `src/sent/SentEmailsPage.tsx`                               | Sent emails table with a client-side template filter and a drawer that shows the email                     |
+| `src/auth/`                                                 | `LoginPage`, `RegisterPage` (frame: `AuthCard`), `AuthGate`, `nextPath.ts` (`safeNextPath`), `signOut.ts`  |
+| `src/workspaces/`                                           | `WorkspaceProvider` + `useCurrentWorkspace`, `WorkspaceSwitcher`, `FirstWorkspace`, `WorkspacePage`        |
+| `proxy.ts`                                                  | Sets a per-request nonce Content-Security-Policy (Next 16 "proxy", formerly middleware)                    |
+| `src/editor/Main/Main.tsx`                                  | Editor for one template: heading, actions, "not found" state; lazy-loads the chat                          |
+| `src/editor/Main/SendEmailModal/SendEmailModal.tsx`         | Recipients (tags) and subject; sends and links the success message to `/sent`                              |
+| `src/editor/Main/TemplateTree/TemplateTree.tsx`             | Tree UI + add/edit/delete node modals                                                                      |
+| `src/editor/Main/TemplateTree/nodeBuilders.ts`              | Node construction shared by the tree UI and the AI tools                                                   |
+| `src/editor/Main/Elements/Elements.tsx`                     | Element library UI                                                                                         |
+| `src/editor/Main/AddRootElementForm/AddRootElementForm.tsx` | Form that creates the root node                                                                            |
+| `src/editor/Main/Preview/Preview.tsx`                       | Live email preview of the current tree                                                                     |
+| `src/editor/Main/Preview/EmailFrame.tsx`                    | The sandboxed iframe for email HTML, shared by the preview and the sent emails drawer                      |
+| `src/editor/Main/Preview/renderTemplate.ts`                 | Client-side renderer of the tree into email HTML                                                           |
+| `src/editor/Main/Chat/`                                     | AI assistant panel and settings (see below)                                                                |
+| `src/api/main.ts`                                           | All HTTP calls                                                                                             |
+| `src/queries/`                                              | React Query hooks over `src/api/main.ts`; `keys.ts`, `invalidate.ts`, `queryClient.ts`                     |
+| `src/shell/QueryProvider.tsx`                               | Creates the `QueryClient` (inside `AppShell`)                                                              |
+| `src/api/main.types.ts`                                     | Request/response types: aliases over the generated `openapi.types.ts`                                      |
+| `src/api/openapi.json`, `src/api/openapi.types.ts`          | Copy of the backend contract and the types generated from it (do not edit the `.ts` by hand)               |
+| `src/api/apiUrl.ts`                                         | Backend URL resolution, shared with the CSP                                                                |
+| `src/api/errors.ts`                                         | `errorMessage()`: the backend's message or the plain one; `isNotFound()`: a 404; `isUnauthorized()`: a 401 |
+| `src/editor/Main/notifyError.ts`                            | `notifyError`: `.catch` handler for a failed call; `useErrorNotification`: same for a query                |
+| `src/security/contentSecurityPolicy.ts`                     | CSP builder: every external origin the page calls must be listed here                                      |
+| `src/types/index.ts`                                        | `TemplateTree` type                                                                                        |
+| `e2e/`                                                      | Playwright specs; backend and AI providers are mocked with `page.route`                                    |
+| `AGENTS.md`                                                 | Agent entry point                                                                                          |
+| `.claude/skills/`, `.claude/agents/`                        | Claude skills and subagents (see below)                                                                    |
 
 ## Conventions agents should follow
 
@@ -95,7 +100,7 @@ The backend's request and response shapes are described in its [`openapi.json`](
 // Example pattern used in src/editor/Main/Main.test.tsx
 vi.mock("@/api/main", () => ({
   getTemplate: vi.fn(() =>
-    Promise.resolve({ id: "t1", name: "Weekly digest", createdAt, updatedAt }),
+    Promise.resolve({ id: "t1", workspaceId: "w1", name: "Weekly digest", createdAt, updatedAt }),
   ),
   getTree: vi.fn(() => Promise.resolve([])),
   generate: vi.fn(() => Promise.resolve("")),
@@ -103,9 +108,9 @@ vi.mock("@/api/main", () => ({
 }));
 ```
 
-Components that use the hooks in `src/queries/` (all data-loading components) need a `QueryClient`: render them with `renderWithQueryClient(<Main templateId="t1" />)` from `@/test/renderWithQueryClient`. It returns the `queryClient` too, e.g. to check what a mutation invalidated.
+Components that use the hooks in `src/queries/` (all data-loading components) need a `QueryClient`: render them with `renderWithQueryClient(<Main templateId="t1" />)` from `@/test/renderWithQueryClient`. It also provides a current workspace (`TEST_WORKSPACE`, or the `workspace` option) and returns the `queryClient`, e.g. to check what a mutation invalidated, and `selectWorkspace`.
 
-Components that call `useRouter()` (`TemplatesPage`, `SendEmailModal`, so also `Main`) need `vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))`. In e2e, mock the backend by full URL (`e2e/backend.ts`): a glob like `**/templates/t1` would also catch the page `/templates/t1`.
+Components that call `useRouter()` (`TemplatesPage`, `SendEmailModal`, so also `Main`) need `vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))`. In e2e, import `test` and `expect` from `e2e/backend.ts`: there `USER` is signed in and `WORKSPACE` is current. Mock the backend by full URL: a glob like `**/templates/t1` would also catch the page `/templates/t1`.
 
 Run once: `npm test`  
 Watch mode: `npm run test:watch`
@@ -191,7 +196,7 @@ compose_blocks({ parentKey?, after?, replace?, blocks: [
 
 ### Key storage and threat model
 
-No browser storage protects against XSS or malicious browser extensions, so the defense is keeping the page free of XSS. The key is never stored on the server: the backend has no auth, so a stored key would be usable by anyone who can reach it. Server-side key storage only makes sense once the backend has accounts and auth.
+No browser storage protects against XSS or malicious browser extensions, so the defense is keeping the page free of XSS. The key is never stored on the server. Signing out removes it from the browser (`clearAllApiKeys`), so the next person who signs in there cannot use it. The backend has accounts now, so storing keys per user on the server would be possible, but nothing does that yet.
 
 ### Content-Security-Policy
 

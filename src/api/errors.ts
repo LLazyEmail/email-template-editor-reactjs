@@ -6,7 +6,15 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+const statusOf = (error: unknown): unknown =>
+  (error as { response?: { status?: unknown } })?.response?.status;
+
 /** True when the backend answered 404, e.g. for a template that does not exist (any more). */
 export function isNotFound(error: unknown): boolean {
-  return (error as { response?: { status?: unknown } })?.response?.status === 404;
+  return statusOf(error) === 404;
+}
+
+/** True when the backend answered 401: there is no session, or it has ended. */
+export function isUnauthorized(error: unknown): boolean {
+  return statusOf(error) === 401;
 }

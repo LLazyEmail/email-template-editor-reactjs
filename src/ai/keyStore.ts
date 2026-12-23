@@ -9,6 +9,7 @@
  * No browser storage protects against XSS; keeping the page free of XSS is
  * what actually protects the key (see docs/AI_AGENT.md).
  */
+import { PROVIDER_API_ORIGINS } from "./providerOrigins";
 import type { ProviderId } from "./providers";
 
 export type KeyPersistence = "memory" | "session" | "local";
@@ -88,6 +89,11 @@ export function clearApiKey(provider: ProviderId): void {
   memoryKeys.delete(provider);
   removeItem("session", KEY_PREFIX + provider);
   removeItem("local", KEY_PREFIX + provider);
+}
+
+/** On sign-out: the next person who signs in in this browser must not use this user's keys. */
+export function clearAllApiKeys(): void {
+  for (const provider of Object.keys(PROVIDER_API_ORIGINS) as ProviderId[]) clearApiKey(provider);
 }
 
 /** Non-secret preferences (provider + model). Never contains the key. */

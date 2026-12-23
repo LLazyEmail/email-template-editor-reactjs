@@ -139,14 +139,14 @@ describe("SendEmailModal", () => {
     const { queryClient } = renderWithQueryClient(
       <SendEmailModal open templateId="t1" defaultSubject="Weekly digest" onClose={vi.fn()} />,
     );
-    queryClient.setQueryData(queryKeys.sentEmails.all, []);
+    queryClient.setQueryData(queryKeys.sentEmails.list("w1"), []);
     const dialog = screen.getByRole("dialog", { name: "Send email" });
 
     await user.type(within(dialog).getByLabelText("To"), "ann@example.com,");
     await user.click(within(dialog).getByRole("button", { name: "Send" }));
 
     await waitFor(() =>
-      expect(queryClient.getQueryState(queryKeys.sentEmails.all)?.isInvalidated).toBe(true),
+      expect(queryClient.getQueryState(queryKeys.sentEmails.list("w1"))?.isInvalidated).toBe(true),
     );
   });
 });

@@ -10,6 +10,8 @@ interface TemplateNameModalProps {
   /** e.g. "New template" or "Rename template". */
   title: string;
   okText: string;
+  /** The longest name the backend accepts. */
+  maxLength?: number;
   /** Prefilled name (renaming). */
   initialName?: string;
   /**
@@ -20,12 +22,13 @@ interface TemplateNameModalProps {
   onCancel: () => void;
 }
 
-/** Asks for a template name: used to create and to rename a template. */
+/** Asks for a name: used to create and to rename templates and workspaces. */
 const TemplateNameModal = ({
   open,
   title,
   okText,
   initialName,
+  maxLength = TEMPLATE_NAME_MAX_LENGTH,
   onSubmit,
   onCancel,
 }: TemplateNameModalProps) => {
@@ -58,12 +61,9 @@ const TemplateNameModal = ({
       <Form.Item
         name="name"
         label="Name"
-        rules={[
-          { required: true, whitespace: true, message: "Enter a name" },
-          { max: TEMPLATE_NAME_MAX_LENGTH },
-        ]}
+        rules={[{ required: true, whitespace: true, message: "Enter a name" }, { max: maxLength }]}
       >
-        <Input autoFocus maxLength={TEMPLATE_NAME_MAX_LENGTH} />
+        <Input autoFocus maxLength={maxLength} />
       </Form.Item>
     </Modal>
   );

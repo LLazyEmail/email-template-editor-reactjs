@@ -20,6 +20,7 @@ vi.mock("./Chat/ChatPanel", () => ({
 
 const template = {
   id: "t1",
+  workspaceId: "w2",
   name: "Weekly digest",
   createdAt: "2026-11-01T09:00:00.000Z",
   updatedAt: "2026-11-30T10:00:00.000Z",
@@ -58,6 +59,11 @@ test("renders the editor for the template it was opened with", async () => {
   expect(screen.getByText(/Generate/i)).toBeInTheDocument();
   expect(getTemplate).toHaveBeenCalledWith("t1");
   expect(getTree).toHaveBeenCalledWith("t1");
+});
+
+test("switches to the template's workspace", async () => {
+  const { selectWorkspace } = renderWithQueryClient(<Main templateId="t1" />);
+  await waitFor(() => expect(selectWorkspace).toHaveBeenCalledWith("w2"));
 });
 
 test("says so when the template does not exist", async () => {
