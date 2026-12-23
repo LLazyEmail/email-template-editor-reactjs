@@ -45,6 +45,7 @@ Run: `npm test`. Coverage: `npm run test:coverage` (HTML report in `coverage/`).
 ## E2E (Playwright)
 
 - Config: `playwright.config.ts`. Specs: `e2e/`.
+- Import `test` and `expect` from `e2e/backend.ts`, not from `@playwright/test`: a user is signed in and has a workspace.
 - Intercept the backend with `page.route` so tests do not need it. The editor is at `/templates/t1`: mock `GET /templates/t1` with `mockTemplate(page)` from `e2e/backend.ts`, and `**/templates/t1/tree` / `**/templates/t1/elements`. Give backend URLs in full (`API_URL` from `e2e/backend.ts`) when the path could also match a page, e.g. `/templates` or `/templates/t1`.
 - Components that use `useRouter()` (`TemplatesPage`, `SendEmailModal`, and so `Main`) need `vi.mock("next/navigation", …)` in unit tests.
 - Mock AI providers with `page.route` too (see `e2e/ai-assistant.spec.ts`), and check the key never reaches our backend.

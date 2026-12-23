@@ -12,6 +12,19 @@ Compare practical ways to host the email template editor. This is research, not 
 - A separate backend (default `http://localhost:9000`).
 - Public env var `NEXT_PUBLIC_API_URL` for the API base URL.
 - No server-side secrets in this repo today.
+- The page and the API on the same site (see below).
+
+## Sign-in needs a shared site
+
+The session is a `SameSite=Lax` cookie of the API. Browsers send it only when the page and the API belong to the same site: the same host with different ports, or subdomains of one domain (`app.example.com` and `api.example.com`). A frontend on `*.vercel.app` with an API on another domain cannot sign in.
+
+In production the browser currently calls port 9000 on the page's own host (`src/api/apiUrl.ts`), which satisfies this.
+
+On the backend set:
+
+- `CORS_ORIGIN` to the frontend's exact origin, e.g. `https://app.example.com`. The default is `http://localhost:3000`; `*` is not accepted.
+- `TRUST_PROXY=1` behind one reverse proxy, so that login rate limits count real client addresses.
+- `COOKIE_SECURE=false` only if the API is served over plain HTTP. In production the cookie is HTTPS-only by default.
 
 ## Options
 
