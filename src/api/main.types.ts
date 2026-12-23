@@ -44,3 +44,21 @@ export type SentEmailSummary = Schemas["SentEmailSummary"];
 
 /** A log entry with the HTML snapshot that was rendered when it was sent. */
 export type SentEmail = Schemas["SentEmail"];
+
+/** The signed-in user. */
+export type User = Schemas["User"];
+
+export type Register = Schemas["RegisterBody"];
+
+export type Login = Schemas["LoginBody"];
+
+/** A workspace with the signed-in user's role in it ("admin" or "member"). */
+export type Workspace = Schemas["Workspace"];
+
+export type CreateWorkspace = Schemas["CreateWorkspaceBody"];
+
+export type UpdateWorkspace = Schemas["UpdateWorkspaceBody"];
+
+export type WorkspaceMember = Schemas["WorkspaceMember"];
+
+export type AddMember = Schemas["AddMemberBody"];

@@ -5,6 +5,11 @@
  * list alone.
  */
 export const queryKeys = {
+  /** The signed-in user, or null. */
+  me: ["me"] as const,
+  /** The user's workspaces. */
+  workspaces: ["workspaces"] as const,
+  members: (workspaceId: string) => ["members", workspaceId] as const,
   templates: {
     /** The templates list; also the prefix of every template's detail. */
     all: ["templates"] as const,

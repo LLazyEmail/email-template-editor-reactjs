@@ -20,6 +20,7 @@ vi.mock("./Chat/ChatPanel", () => ({
 
 const template = {
   id: "t1",
+  workspaceId: "w2",
   name: "Weekly digest",
   createdAt: "2026-11-01T09:00:00.000Z",
   updatedAt: "2026-11-30T10:00:00.000Z",
