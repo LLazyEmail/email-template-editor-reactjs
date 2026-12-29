@@ -196,6 +196,8 @@ flowchart TB
 
 ## Getting started
 
+Use Node 24, as specified in `.nvmrc`. For a ready-made environment, see the [Dev Container guide](docs/devcontainer.md).
+
 ```bash
 npm install
 npm run dev
