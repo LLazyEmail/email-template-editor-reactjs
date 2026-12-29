@@ -8,7 +8,7 @@ Give every contributor the same Node 24 environment for the Next.js editor, with
 
 ## What was added
 
-- `.devcontainer/devcontainer.json` — Dev Container config based on the official Node 24 image (`typescript-node:5-24-bookworm`).
+- `.devcontainer/devcontainer.json` — Dev Container config based on the official Node 24 image (`mcr.microsoft.com/devcontainers/javascript-node:24`), matching `.nvmrc` and `engines.node` in `package.json`. `src/test/devcontainer-node-version.test.ts` checks that these Node major versions stay aligned.
 - Forwards ports `3000` (Next.js) and `9000` (backend API).
 - Runs `npm install` after the container is created.
 - Suggests ESLint, Prettier, and Playwright extensions.
